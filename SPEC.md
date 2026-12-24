@@ -9,7 +9,7 @@ This file is the single source of truth. Work through the phases in §15 in orde
 ## 1. Hard constraints
 
 - TypeScript (`strict: true`), React, Vite. No `any` in committed code.
-- Static hosting on GitHub Pages, deployed by GitHub Actions. **No backend, no database server, no proxy** (exception: optional Phase 18).
+- Static hosting on GitHub Pages, deployed by GitHub Actions. **No backend, no database server, no proxy** (exception: optional Phase 19).
 - Installable PWA on Android (no Play Store, no TWA). Also works in desktop browsers.
 - Fully usable offline. Every user action writes to the local database first and never waits for the network.
 - No accounts, no passwords. Identity = cryptographic keys on the device.
@@ -136,7 +136,7 @@ A version vector `{[devicePub]: highestContiguousSeq}` describes what a device h
 
 - **Group** ("SocialGroup", e.g. "Fachschaft Huwi", "WG", "Privat"): own members, lists, chat, keys.
 - **Member**: a person in a group (`memberId`, random). Has name and avatar.
-- **Device**: one browser installation belonging to a member. **A separate secp256k1 key pair per group**, generated locally. Secret keys never leave the device. Each device has a name ("Annas Handy").
+- **Device**: one browser installation belonging to a member. **A separate secp256k1 key pair per group**, generated locally. Secret keys never leave the device. Each device has a name (e.g. "Smartphone").
 - **Group key (epoch key)**: random 32 bytes encrypting all group traffic. Replaced on every removal (`epoch + 1`).
 
 "Privat" is a normal group, created automatically on first start.
@@ -329,7 +329,7 @@ A registry merges results from all enabled providers; the UI knows nothing about
 - `LearnedProvider` (C): from group history and `availability.set`.
 - `OpenFactsProvider` (A): Open Food Facts, Open Beauty Facts, Open Products Facts. **Search only on explicit user action or on opening the detail view, never per keystroke** (the search endpoint is limited to 10 requests/min). Cache responses and images in IndexedDB/Cache Storage for offline use. Show attribution (ODbL data, CC BY-SA images). Store data there is patchy: never treat absence as "not available". Verify CORS in the browser before building on an endpoint.
 - Preload: for items on the list, fetch variants in the background (rate-limited queue) while online, so images are available in the shop.
-- `ShopProvider` (B): Phase 18 only.
+- `ShopProvider` (B): Phase 19 only.
 
 ## 11. Recipe import (no proxy)
 
@@ -371,22 +371,25 @@ Every phase ends with: lint, typecheck, tests and build green; app deployable; a
 | 0 | Scaffold, layers, logger, lint, CI, Pages, PWA shell, themes | Empty app is live, installable on Android, opens offline |
 | 1 | `domain`: signed ops, HLC, fold, quantity math | Shuffled/duplicated ops give identical state; bad signatures rejected |
 | 2 | One local list: add, tiles, check, undo, delete, Dexie | Survives reload and works offline |
-| 3 | Quantity chooser, "noch zuhause", detail view, history | 500 g − 200 g shows 300 g; history names actor, device, time |
-| 4 | Suggestions, catalogue, ranking | Frequently bought items rank first |
-| 5 | Categories, grouping, sorting, search, tags | All cases of §8.6 pass |
-| 6 | Tap setting, long press, settings | Both tap modes work; menu reachable without long press |
-| 7 | Multiple groups and lists, list filter (local only) | "Alle"/"Keine"/single selection work |
-| 8 | Control chain, roles, key derivation (no network) | Permission table and fork rules fully tested; forged branch loses |
-| 9 | Trystero sync + "weiteres Gerät hinzufügen" (QR, link) | Two contexts converge after offline edits |
-| 10 | Nostr mailbox | Device B receives changes while A is closed |
-| 11 | Invite persons, roles UI, removal, key rotation | Removed member receives nothing new; others keep history |
-| 12 | Profiles, avatars, device names, presence dots | Dots follow connect/disconnect within 40 s |
-| 13 | Chat | Messages arrive live and via mailbox; unread badge |
-| 14 | Technik view, logging review, backup export/import | All values of §8.9 visible |
-| 15 | Stores, branches, GPS suggestion, store view, aisle order, learning (C) | Store view follows §9 three states |
-| 16 | Provider registry, LearnedProvider, OpenFactsProvider (A), images offline | Cached images visible offline; fake third provider plugs in without UI changes |
-| 17 | Recipe import | JSON-LD and microdata fixtures import via review screen; source link works |
-| 18 | *Optional:* ShopProvider (B: dm, REWE …) | **Ask the user first.** These internal APIs are unofficial, may break or violate terms of use, and probably need a proxy because of CORS, which contradicts §1 |
+| 3 | Early live sync: `SyncEngine`, Trystero transport, pairing by QR/link, version vectors, connection status, TURN setting | Two contexts converge after offline edits; verified by the user on PC and phone |
+| 4 | Quantity chooser, "noch zuhause", detail view, history | 500 g − 200 g shows 300 g; history names actor, device, time |
+| 5 | Suggestions, catalogue, ranking | Frequently bought items rank first |
+| 6 | Categories, grouping, sorting, search, tags | All cases of §8.6 pass |
+| 7 | Tap setting, long press, settings | Both tap modes work; menu reachable without long press |
+| 8 | Multiple groups and lists, list filter (local only) | "Alle"/"Keine"/single selection work |
+| 9 | Control chain, roles, key derivation (no network) | Permission table and fork rules fully tested; forged branch loses |
+| 10 | Replace pairing secret with group keys and control chain; "weiteres Gerät hinzufügen" (QR, link, confirmation) | Only authorised devices can sync; a new device receives the full history after approval |
+| 11 | Nostr mailbox | Device B receives changes while A is closed |
+| 12 | Invite persons, roles UI, removal, key rotation | Removed member receives nothing new; others keep history |
+| 13 | Profiles, avatars, device names, presence dots | Dots follow connect/disconnect within 40 s |
+| 14 | Chat | Messages arrive live and via mailbox; unread badge |
+| 15 | Technik view, logging review, backup export/import | All values of §8.9 visible |
+| 16 | Stores, branches, GPS suggestion, store view, aisle order, learning (C) | Store view follows §9 three states |
+| 17 | Provider registry, LearnedProvider, OpenFactsProvider (A), images offline | Cached images visible offline; fake third provider plugs in without UI changes |
+| 18 | Recipe import | JSON-LD and microdata fixtures import via review screen; source link works |
+| 19 | *Optional:* ShopProvider (B: dm, REWE …) | **Ask the user first.** These internal APIs are unofficial, may break or violate terms of use, and probably need a proxy because of CORS, which contradicts §1 |
+
+**Temporary pairing (Phases 3–9).** There is no control chain yet: one default group, a random pairing secret in the link fragment (`#/pair/<secret>`), `groupId` = SHA-256 of the secret, and every device knowing the secret is accepted. The secret takes the place of the epoch key for the §6.1 derivations. Ops are signed from the start. Keep this logic in one module; Phase 10 deletes it. Data created before Phase 10 is test data: Phase 10 may wipe it after telling the user. Additional groups from Phase 8 stay local until Phase 10.
 
 ## 16. Out of scope
 

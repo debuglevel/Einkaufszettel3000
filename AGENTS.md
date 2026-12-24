@@ -23,6 +23,7 @@
 ## Git
 - Start every session with `git status` and `git log --oneline -10`. If there are uncommitted changes you did not make, ask before touching them.
 - Never work on `main`. One branch per phase: `phase/<nn>-<short-name>`, created from an up-to-date `main`.
+- Do not use abbreviations in variable names, function names, parameter names, or JSON keys. Name them so they are useful and readable (e.g. `groupId`, not `gId`; `epochKey`, not `eKey`; `memberId`, not `mId`).
 - Commit small, coherent steps. Each commit builds and passes tests.
 - Use Conventional Commits in English: `feat(lists): add list filter`, `fix(sync): ...`, `test:`, `refactor:`, `docs:`, `chore:`. The body explains why, if not obvious.
 - Before committing, review `git diff --staged`. Stage files by name, not with `git add .`.
