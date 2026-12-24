@@ -21,5 +21,25 @@ export default tseslint.config(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'off',
     },
+  },
+  {
+    files: ['src/domain/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['react', 'react-dom', 'react-dom/*', 'dexie', 'dexie-react-hooks', 'trystero', 'trystero/*', 'nostr-tools/relay', 'nostr-tools/pool'],
+              message: 'The domain layer is pure TypeScript: no React, Dexie or network libraries (SPEC §3).',
+            },
+            {
+              group: ['..*', '../**'],
+              message: 'The domain layer imports nothing from other layers (SPEC §3).',
+            },
+          ],
+        },
+      ],
+    },
   }
 )
