@@ -105,10 +105,16 @@
 
 ## Phase 5: Suggestions, catalogue, ranking
 
-### Not done yet
-- German starter catalogue ≥ 300 generic items with category, emoji, default unit (`src/domain/catalogue.ts`).
-- Ranking: match quality (prefix > word start > substring > fuzzy) → `purchaseCount` with recency decay → built-in catalogue.
-- Local-data-only suggestions while typing; "300g Mehl"/"2 x Milch" parsing done (Phase 4).
+### Branch `phase/5-suggestions-catalogue-ranking` (pushed)
+
+### Done
+- `src/domain/catalogue.ts` + `catalogue.test.ts` — German starter catalogue: 560 entries with `name`, `nameKey` (lowercase/trim rule), `categoryId` (17 valid ids from `categories.ts`), `emoji`, `unit` (from `UNITS`); ≥ 300 entries, unique nameKey within a category.
+- `src/domain/suggest.ts` + `suggest.test.ts` — suggestions from local data only, ranked by match quality (prefix > word start > substring > fuzzy via `matchTier`), then `purchaseCount` with recency decay (`purchaseDecay`, half-life 30 days), then built-in catalogue fallback (`suggest` with empty `items` returns `CATALOGUE`).
+- Verified: typecheck 0 errors; lint 0 errors (4 pre-existing `no-console` warnings in `createLogger.ts`); `npm test` 90 tests pass across 13 files (previous 75 + catalogue 4 + suggest 6 + parseInput... see full count).
+
+### Not verified
+- Purchase data is not wired into the UI yet: `suggest` takes local items with optional `purchaseInfo`; no store/UI reads purchases.
+- Real-phone / public-relay testing still not possible (network stubs in unit tests).
 
 ## Phase 6: Categories, grouping, sorting, search, tags
 
