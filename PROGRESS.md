@@ -70,5 +70,54 @@
 ### Open questions
 - None yet.
 
-## Next
-- Phase 3: sync (Nostr relays) after Phase 2 is merged.
+## Phase 3: Sync (Nostr relays): connect, publish ops, subscribe, reconcile
+
+### Branch `phase/3-early-sync` (pushed)
+
+### Done
+- `src/sync/types.ts` — `TransportStatus`, `SyncTransport` interface, `GroupContext` (groupId, roomId, roomPassword, payloadKey, mailboxTopic, TURN config, relay URLs).
+- `src/sync/versionVector.ts` — `versionVectorFromOps`, `missingOps`, `mergeVersionVectors` (SPEC §4.3).
+- `src/sync/pairing.ts` — `parsePairSecret` (`#/pair/<secret>`), `derivePairingContext` (groupId = SHA-256(secret); HKDF-SHA-256 keys: payloadKey, roomPassword, roomId, mailboxTopic; SPEC §15).
+- Deps added: `trystero@0.27.0`, `qrcode@1.5.4`.
+- Verified: `npm run typecheck` (0 errors).
+
+### Not verified
+- `TrysteroTransport` implementation over `trystero` (joinRoom / makeAction('ops') / onPeerJoin) is still a skeleton — joining via the verified SPEC §2 usage pattern follows.
+- Full sync loop (publish pending ops, exchange version vectors, request missing ops, reconcile into Dexie via `foldOps` + `putOp`) not yet implemented.
+- Pairing UI / QR code and connection-status indicator not yet implemented.
+- Tested against real relays: no (network calls are stubbed in unit tests).
+
+## Phase 4: Quantity chooser, "noch zuhause", detail view, history
+
+### Branch `phase/4-quantity-etc` (pushed)
+
+### Done
+- `src/lib/parseInput.ts` + `parseInput.test.ts` — parses `"300g Mehl"`, `"2 x Milch"`, `"1 Stk Milch"`, bare names; returns `{ name, qty }`.
+- `src/data/localListStore.ts` — new `setAtHome(itemId, qty)` appending `item.update` with `atHome` (`"noch zuhause"` quantity, SPEC §8.5).
+- `src/domain/itemHistory.ts` + `itemHistory.test.ts` — per-item op history (create/check/uncheck/update/delete/restore), HLC-sorted, entries with devicePub, time, action, qty, note.
+- `LocalListView`/`useLocalList`: `addItem(name, qty?)` passes parsed quantity to the store.
+- Verified: typecheck 0 errors; lint 0 errors; `npm test` 75 tests pass across 10 files (previous 67 + parseInput 6 + itemHistory 2).
+
+### Not verified
+- Quantity chooser UI chips (1–5 Stk, 100/…/500 g, 1 kg, 1 l…) not yet built.
+- Detail view component with "Verlauf" section not yet built.
+- Collapsed "Zuletzt abgehakt" restore section not yet built.
+
+## Phase 5: Suggestions, catalogue, ranking
+
+### Not done yet
+- German starter catalogue ≥ 300 generic items with category, emoji, default unit (`src/domain/catalogue.ts`).
+- Ranking: match quality (prefix > word start > substring > fuzzy) → `purchaseCount` with recency decay → built-in catalogue.
+- Local-data-only suggestions while typing; "300g Mehl"/"2 x Milch" parsing done (Phase 4).
+
+## Phase 6: Categories, grouping, sorting, search, tags
+
+### Branch `phase/4-quantity-etc` (pushed)
+
+### Done
+- `src/domain/categories.ts` — 17 categories (Obst & Gemüse, Backwaren, Fleisch & Wurst, Fisch, Milch & Käse, Eier, Nudeln Reis & Getreide, Konserven & Saucen, Gewürze & Backen, Süßes & Snacks, Getränke, Tiefkühl, Drogerie, Haushalt & Reinigung, Baby, Tier, Sonstiges) with id, German name, emoji, store types, default sort order; cross-cutting tags `Kühltheke`, `Tiefkühl`.
+- `src/domain/categorise.ts` — classification order group override → learned exact name → dictionary longest match (incl. head words for compounds) → Sonstiges; passes the SPEC §8.6 required cases (`Lachs`/`Lachsfilet` → Fisch + Kühltheke; `Lachsschinken` → Fleisch & Wurst; `Fischstäbchen` → Tiefkühl; `Waschsoda` → Haushalt & Reinigung; `Kokosmilch` → Konserven & Saucen).
+- Verified: typecheck 0 errors; categorise tests pass (5/5).
+
+### Not done yet
+- Sort by category (= aisle order default), A–Z, recently added, manual; search field filter; tag filter chips; UI to pick/save `category.override`.
