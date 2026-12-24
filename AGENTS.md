@@ -1,0 +1,40 @@
+# Instructions for the coding agent
+
+`SPEC.md` is the source of truth. App: Einkaufszettel3000.
+
+## Workflow
+1. Read `PROGRESS.md` (create it if missing) to find the current phase.
+2. Read `SPEC.md` §1–§3 and the sections relevant to that phase.
+3. Write a short task list, then implement **only that phase**, in small steps.
+4. Write tests for domain logic before or with the code.
+5. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
+6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
+7. Open a pull request (see Git), report and stop. Wait for the user before the next phase.
+
+## Rules
+- Never disable a test, lint rule or type check to get green. No `any`, no `@ts-ignore`.
+- Do not guess library APIs: check the types in `node_modules`.
+- No backend, no proxy, no new runtime service, no new dependency without asking.
+- UI text in German, code in English.
+- Never log secrets. Validate all external data with zod.
+- Say clearly what you could not test (real phone, public relays, different networks).
+- If the same problem fails three times, stop and explain it.
+
+## Git
+- Start every session with `git status` and `git log --oneline -10`. If there are uncommitted changes you did not make, ask before touching them.
+- Never work on `main`. One branch per phase: `phase/<nn>-<short-name>`, created from an up-to-date `main`.
+- Commit small, coherent steps. Each commit builds and passes tests.
+- Use Conventional Commits in English: `feat(lists): add list filter`, `fix(sync): ...`, `test:`, `refactor:`, `docs:`, `chore:`. The body explains why, if not obvious.
+- Before committing, review `git diff --staged`. Stage files by name, not with `git add .`.
+- Never commit secrets, keys, invite links, backups, `.env`, `node_modules`, `dist` or test reports. Keep `.gitignore` current. Always commit `package-lock.json`.
+- Never rewrite published history: no force push, no rebase or amend of pushed commits. No `git reset --hard`, `git clean` or branch deletion without asking.
+- Never use `--no-verify`.
+- To finish a phase: update `PROGRESS.md`, push the branch, open a pull request (what changed, how it was tested, what was not tested) and stop. **The user merges.** Merging to `main` deploys the app.
+- After the merge, tag the release on `main` when the user asks: `phase-<nn>`.
+
+## Branch previews
+Pushing `phase/*` publishes a preview at `<site>/preview/<branch-with-dashes>/`. It shares the web origin with the live app, so:
+- Prefix the IndexedDB name, all localStorage keys, cache names, the Trystero `appId` and the Nostr topic derivation with `import.meta.env.VITE_CHANNEL ?? 'live'`. A preview must never read or migrate live data.
+- The live service worker must not handle preview URLs (`navigateFallbackDenylist: [/\/preview\//]`), and a service worker must only delete caches of its own channel.
+- Show a visible "Vorschau: <branch>" badge when `VITE_CHANNEL` is set.
+- Do not change files in `.github/workflows` without asking.
