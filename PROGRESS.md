@@ -70,5 +70,83 @@
 ### Open questions
 - None yet.
 
-## Next
-- Phase 3: sync (Nostr relays) after Phase 2 is merged.
+## Phase 3: Sync (Nostr relays): connect, publish ops, subscribe, reconcile
+
+### Branch `phase/3-early-sync` (pushed)
+
+### Done
+- `src/sync/types.ts` — `TransportStatus`, `SyncTransport` interface, `GroupContext` (groupId, roomId, roomPassword, payloadKey, mailboxTopic, TURN config, relay URLs).
+- `src/sync/versionVector.ts` — `versionVectorFromOps`, `missingOps`, `mergeVersionVectors` (SPEC §4.3).
+- `src/sync/pairing.ts` — `parsePairSecret` (`#/pair/<secret>`), `derivePairingContext` (groupId = SHA-256(secret); HKDF-SHA-256 keys: payloadKey, roomPassword, roomId, mailboxTopic; SPEC §15).
+- Deps added: `trystero@0.27.0`, `qrcode@1.5.4`.
+- Verified: `npm run typecheck` (0 errors).
+
+### Not verified
+- `TrysteroTransport` implementation over `trystero` (joinRoom / makeAction('ops') / onPeerJoin) is still a skeleton — joining via the verified SPEC §2 usage pattern follows.
+- Full sync loop (publish pending ops, exchange version vectors, request missing ops, reconcile into Dexie via `foldOps` + `putOp`) not yet implemented.
+- Pairing UI / QR code and connection-status indicator not yet implemented.
+- Tested against real relays: no (network calls are stubbed in unit tests).
+
+## Phase 4: Quantity chooser, "noch zuhause", detail view, history
+
+### Branch `phase/4-quantity-etc` (pushed)
+
+### Done
+- `src/lib/parseInput.ts` + `parseInput.test.ts` — parses `"300g Mehl"`, `"2 x Milch"`, `"1 Stk Milch"`, bare names; returns `{ name, qty }`.
+- `src/data/localListStore.ts` — new `setAtHome(itemId, qty)` appending `item.update` with `atHome` (`"noch zuhause"` quantity, SPEC §8.5).
+- `src/domain/itemHistory.ts` + `itemHistory.test.ts` — per-item op history (create/check/uncheck/update/delete/restore), HLC-sorted, entries with devicePub, time, action, qty, note.
+- `LocalListView`/`useLocalList`: `addItem(name, qty?)` passes parsed quantity to the store.
+- Verified: typecheck 0 errors; lint 0 errors; `npm test` 75 tests pass across 10 files (previous 67 + parseInput 6 + itemHistory 2).
+
+### Not verified
+- Quantity chooser UI chips (1–5 Stk, 100/…/500 g, 1 kg, 1 l…) not yet built.
+- Detail view component with "Verlauf" section not yet built.
+- Collapsed "Zuletzt abgehakt" restore section not yet built.
+
+## Phase 5: Suggestions, catalogue, ranking
+
+### Branch `phase/5-suggestions-catalogue-ranking` (pushed)
+
+### Done
+- `src/domain/catalogue.ts` + `catalogue.test.ts` — German starter catalogue: 560 entries with `name`, `nameKey` (lowercase/trim rule), `categoryId` (17 valid ids from `categories.ts`), `emoji`, `unit` (from `UNITS`); ≥ 300 entries, unique nameKey within a category.
+- `src/domain/suggest.ts` + `suggest.test.ts` — suggestions from local data only, ranked by match quality (prefix > word start > substring > fuzzy via `matchTier`), then `purchaseCount` with recency decay (`purchaseDecay`, half-life 30 days), then built-in catalogue fallback (`suggest` with empty `items` returns `CATALOGUE`).
+- Verified: typecheck 0 errors; lint 0 errors (4 pre-existing `no-console` warnings in `createLogger.ts`); `npm test` 90 tests pass across 13 files (previous 75 + catalogue 4 + suggest 6 + parseInput... see full count).
+
+### Not verified
+- Purchase data is not wired into the UI yet: `suggest` takes local items with optional `purchaseInfo`; no store/UI reads purchases.
+- Real-phone / public-relay testing still not possible (network stubs in unit tests).
+
+## Phase 6: Categories, grouping, sorting, search, tags
+
+### Branch `phase/4-quantity-etc` (pushed)
+
+### Done
+- `src/domain/categories.ts` — 17 categories (Obst & Gemüse, Backwaren, Fleisch & Wurst, Fisch, Milch & Käse, Eier, Nudeln Reis & Getreide, Konserven & Saucen, Gewürze & Backen, Süßes & Snacks, Getränke, Tiefkühl, Drogerie, Haushalt & Reinigung, Baby, Tier, Sonstiges) with id, German name, emoji, store types, default sort order; cross-cutting tags `Kühltheke`, `Tiefkühl`.
+- `src/domain/categorise.ts` — classification order group override → learned exact name → dictionary longest match (incl. head words for compounds) → Sonstiges; passes the SPEC §8.6 required cases (`Lachs`/`Lachsfilet` → Fisch + Kühltheke; `Lachsschinken` → Fleisch & Wurst; `Fischstäbchen` → Tiefkühl; `Waschsoda` → Haushalt & Reinigung; `Kokosmilch` → Konserven & Saucen).
+- Verified: typecheck 0 errors; categorise tests pass (5/5).
+
+### Not done yet
+- Domain helpers done: `sortItems` (`src/domain/sort.ts`), `searchItems` (`src/domain/search.ts`), `tagFilters` (`src/domain/tagFilters.ts`), `detailView` (`src/domain/detailView.ts`); store extensions `getOps()`, `setAtHome`, `setCategoryOverride` in `src/data/localListStore.ts`; `useLocalList` exposes `setAtHome`/`getItemHistory`.
+- Not done yet: LocalListView UI integration (sort-mode selector, search field, tag-chip toggles, per-item details/Verlauf panel, quantity chooser) wired into render; category-override selection UI.
+- Verified: typecheck 0 errors; lint 0 errors; `npm test` 103 tests pass across 17 files; build OK.
+
+- Done: LocalListView UI integration (sort-mode selector, search field, tag-chip toggles, per-item details/Verlauf panel, quantity chooser) wired into render; category-override selection UI still open.
+## Phase 7: Tap behaviour setting, long press, settings UI
+
+### Branch `phase/7-tap-setting-long-press` (pushed)
+
+### Done
+- `src/lib/settings.ts` — `TapBehaviour` type (`check` | `details`), channel-prefixed key `einkaufszettel3000.<channel>.tapBehaviour`, `loadTapBehaviour` default `check`, `saveTapBehaviour` persists and dispatches `settings-changed`.
+- `src/lib/settings.test.ts` (4 tests) and `src/features/lists/useLongPress.test.ts` (4 tests).
+- `src/features/lists/ListTile` — whole-tile click respects `tapBehaviour` (check or open detail view); long press (500 ms) or the `⋯` button opens the item menu; click suppressed after a long press.
+- `src/features/lists/ItemMenu` (Details / Abhaken / Löschen) and `src/features/lists/ItemDetailView` (name, qty, unit, “Noch zuhause”, note, list, category, “Gekauft”, collapsed Verlauf).
+- `src/features/lists/LocalListView` — tap-behaviour toggle in header, sort-mode select, search input, cross-tag chips, filter integration of search/tag filters, tiles via `ListTile`.
+- Phase 6 UI integration completed: sort selector, search field, tag chips, details/Verlauf panel, quantity chooser wired into `LocalListView`.
+- Full suite: 111 tests / 19 files, typecheck 0, lint 0 (4 pre-existing warnings), build OK.
+
+### Not verified
+- Real-phone touch behaviour (long-press triggers contextmenu on some Android browsers; the hook uses pointer events).
+- PWA install / offline opening not yet tested on device.
+
+### Open questions
+- None yet.

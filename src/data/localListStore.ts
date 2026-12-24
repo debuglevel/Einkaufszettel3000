@@ -3,7 +3,7 @@ import { foldOps } from '../domain/fold'
 import type { GroupState } from '../domain/fold'
 import { createHybridClock, nextHlc, observeHlc } from '../domain/hlc'
 import type { HybridClockState } from '../domain/hlc'
-import type { OpBody, Quantity } from '../domain/types'
+import type { OpBody, Quantity, SignedOp } from '../domain/types'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
 import type { OpsRepository } from './opsRepository'
 import { selectList, selectOpenItems } from '../domain/selectors'
@@ -129,12 +129,22 @@ export class LocalListStore {
     return { listId: DEFAULT_LIST_ID, listName: list?.name ?? DEFAULT_LIST_NAME, items }
   }
 
-  public async addItem(name: string, qty: Quantity = { amount: 1, unit: 'Stk' }, note?: string): Promise<string> {
+  /** All stored ops (for item history and detail views). */
+  public async getOps(): Promise<SignedOp[]> {
+    return this.repository.getAllOps()
+  }
+
+  public async addItem(
+    name: string,
+    qty: Quantity = { amount: 1, unit: 'Stk' },
+    note?: string,
+    listId: string = DEFAULT_LIST_ID,
+  ): Promise<string> {
     await this.ensureDefaultList()
     const itemId = crypto.randomUUID()
     await this.appendOp(
       'item.create',
-      { itemId, listId: DEFAULT_LIST_ID, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID },
+      { itemId, listId, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID },
     )
     return itemId
   }
@@ -149,6 +159,16 @@ export class LocalListStore {
 
   public async deleteItem(itemId: string): Promise<void> {
     await this.appendOp('item.delete', { itemId })
+  }
+
+  /** Set the "noch zuhause" quantity of an item (SPEC §8.3/§8.4). */
+  public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
+    await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
+  }
+
+  /** Save a category override for a name (SPEC §8.6). */
+  public async setCategoryOverride(nameKey: string, categoryId: string): Promise<void> {
+    await this.appendOp('category.override', { nameKey, categoryId })
   }
 
   public async restoreItem(itemId: string): Promise<void> {
