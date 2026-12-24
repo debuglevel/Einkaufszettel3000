@@ -8,7 +8,7 @@ describe('deviceIdentity', () => {
   it('creates a device identity and reuses it on reload', async () => {
     const database = createAppDatabase()
     const first = await loadOrCreateDeviceIdentity(database)
-    await database.delete()
+    database.close() // simulate reload: close the connection, keep the data
     const again = createAppDatabase()
     const second = await loadOrCreateDeviceIdentity(again)
     expect(second.devicePub).toBe(first.devicePub)
