@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import styles from './localList.module.css'
 import { useLocalList } from './useLocalList'
 import { selectList, selectOpenItems } from '../../domain/selectors'
@@ -6,8 +6,9 @@ import { sortItems } from '../../domain/sort'
 import type { SortMode } from '../../domain/sort'
 import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
+import { visibleListIds, type ListSelection } from '../../domain/listFilter'
 import { parseItemInput } from '../../lib/parseInput'
-import { loadTapBehaviour, saveTapBehaviour } from '../../lib/settings'
+import { loadTapBehaviour, saveTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
 import ListTile from './ListTile'
 import ItemMenu from './ItemMenu'
@@ -36,6 +37,9 @@ export default function LocalListView() {
   const [sortMode, setSortMode] = useState<SortMode>('category')
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTags, setActiveTags] = useState<string[]>([])
+  const [listSelection, setListSelection] = useState<ListSelection>('all')
+  const [listFilterOpen, setListFilterOpen] = useState(false)
+  const listSelectionLoaded = useRef(false)
 
   useEffect(() => {
     const handleSettingsChange = (event: Event) => {
@@ -48,6 +52,17 @@ export default function LocalListView() {
     setTapBehaviour(loadTapBehaviour())
     return () => window.removeEventListener('settings-changed', handleSettingsChange)
   }, [])
+
+  useEffect(() => {
+    if (listSelectionLoaded.current || state === null) {
+      return
+    }
+    const ids = Object.keys(state.lists).filter((id) => state.lists[id]?.deleted === false)
+    if (ids.length > 0) {
+      listSelectionLoaded.current = true
+      setListSelection(loadListFilter(ids))
+    }
+  }, [state])
 
   const handleAdd = useCallback(async () => {
     const name = newItemName.trim()
@@ -107,6 +122,7 @@ export default function LocalListView() {
     saveTapBehaviour(next)
   }, [tapBehaviour])
 
+
   if (loading) {
     return <p className={styles.loading}>Lädt…</p>
   }
@@ -118,7 +134,9 @@ export default function LocalListView() {
   }
 
   const list = selectList(state, 'default-list')
-  const items = selectOpenItems(state, 'default-list')
+  const listIds = Object.keys(state.lists).filter((id) => state.lists[id]?.deleted === false)
+  const visibleLists = visibleListIds(listIds, listSelection)
+  const items = visibleLists.flatMap((id) => selectOpenItems(state, id))
 
   const searchResultIds = searchQuery.trim() !== ''
     ? new Set(searchItems(state, searchQuery, 'default-list').map((entry) => entry.itemId))
@@ -146,6 +164,14 @@ export default function LocalListView() {
           aria-label={`Tippen: ${tapBehaviour === 'check' ? 'Abhaken' : 'Details'}`}
         >
           Tippen: {tapBehaviour === 'check' ? 'Abhaken' : 'Details'}
+        </button>
+        <button
+          type="button"
+          className={styles.tapToggle}
+          onClick={() => setListFilterOpen((previous) => !previous)}
+          aria-label="Listenfilter öffnen"
+        >
+          Listen
         </button>
       </header>
       <form
@@ -206,6 +232,24 @@ export default function LocalListView() {
           </button>
         ))}
       </div>
+      {listFilterOpen ? (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0,0,0,0.5)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 20,
+        }}>
+          <div style={{background: '#fff', padding: '20px', borderRadius: '8px', textAlign: 'center', maxWidth: '300px'}}>
+            <button style={{marginRight: '10px'}} onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+            <button style={{marginLeft: '10px'}} onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+            <span style={{margin: '10px 0'}}>{listIds.length > 0 ? listIds.join(', ') : 'Keine Listen'}</span>
+            <button style={{marginTop: '10px'}} onClick={() => setListFilterOpen(false)}>Schließen</button>
+          </div>
+        </div>
+      ) : null}
       <ul className={styles.tiles}>
         {displayedItems.map((item) => (
           <ListTile
