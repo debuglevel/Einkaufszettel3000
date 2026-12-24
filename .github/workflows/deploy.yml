@@ -1,5 +1,6 @@
 name: Deploy to GitHub Pages
 
+# Builds main to the site root and every phase/* branch to /preview/<name>/.
 on:
   push:
     branches: [main]
@@ -16,20 +17,50 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+
+      - name: Build main
+        run: |
+          npm ci
+          npm test
+          npm run build
+          mkdir -p "$RUNNER_TEMP/site"
+          cp -r dist/. "$RUNNER_TEMP/site/"
+
+      - name: Build phase previews
+        run: |
+          site="$RUNNER_TEMP/site"
+          mkdir -p "$site/preview"
+          links=""
+          for ref in $(git for-each-ref --format='%(refname:short)' refs/remotes/origin/phase/); do
+            branch="${ref#origin/}"
+            name="$(printf '%s' "$branch" | tr -c 'A-Za-z0-9._-' '-')"
+            dir="$RUNNER_TEMP/wt-$name"
+            git worktree add --detach "$dir" "$ref"
+            if (cd "$dir" && npm ci && npm test && VITE_CHANNEL="$name" npm run build); then
+              cp -r "$dir/dist" "$site/preview/$name"
+              links="$links<li><a href=\"./$name/\">$branch</a> ($(git rev-parse --short "$ref"))</li>"
+              echo "- built $branch" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Preview for $branch failed, skipped"
+              echo "- FAILED $branch" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          printf '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Previews</title><h1>Previews</h1><ul>%s</ul>' "$links" > "$site/preview/index.html"
+
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: dist
+          path: ${{ runner.temp }}/site
 
   deploy:
     needs: build

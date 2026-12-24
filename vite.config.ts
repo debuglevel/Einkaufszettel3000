@@ -1,3 +1,43 @@
 import { defineConfig } from 'vite'
-// Relative Pfade, damit die App auch in einem Unterordner läuft (z. B. GitHub Pages)
-export default defineConfig({ base: './' })
+import react from '@vitejs/plugin-react'
+import { VitePWA } from 'vite-plugin-pwa'
+
+export default defineConfig({
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      pwaAssets: {
+        config: false,
+        preset: 'minimal-2023',
+      },
+      manifest: {
+        name: 'Einkaufszettel3000',
+        short_name: 'Einkauf3000',
+        description: 'Einkaufszettel - Mobile-first, local-first shopping list PWA',
+        start_url: './',
+        display: 'standalone',
+        theme_color: '#000000',
+        background_color: '#ffffff',
+        orientation: 'portrait',
+        icons: [
+          {
+            src: '/logo192.png',
+            sizes: '192x192',
+            type: 'image/png',
+          },
+          {
+            src: '/logo512.png',
+            sizes: '512x512',
+            type: 'image/png',
+          },
+        ],
+      },
+    }),
+  ],
+  base: './',
+  test: {
+    globals: true,
+    environment: 'jsdom',
+  },
+})

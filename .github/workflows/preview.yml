@@ -1,0 +1,19 @@
+name: Refresh previews
+
+# Starts the deploy workflow on main, so only main ever publishes to Pages.
+on:
+  push:
+    branches: ['phase/**']
+  delete:
+
+permissions:
+  actions: write
+
+jobs:
+  trigger:
+    if: github.event_name == 'push' || startsWith(github.event.ref, 'phase/')
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run deploy.yml --ref main --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
