@@ -129,3 +129,24 @@
 - Domain helpers done: `sortItems` (`src/domain/sort.ts`), `searchItems` (`src/domain/search.ts`), `tagFilters` (`src/domain/tagFilters.ts`), `detailView` (`src/domain/detailView.ts`); store extensions `getOps()`, `setAtHome`, `setCategoryOverride` in `src/data/localListStore.ts`; `useLocalList` exposes `setAtHome`/`getItemHistory`.
 - Not done yet: LocalListView UI integration (sort-mode selector, search field, tag-chip toggles, per-item details/Verlauf panel, quantity chooser) wired into render; category-override selection UI.
 - Verified: typecheck 0 errors; lint 0 errors; `npm test` 103 tests pass across 17 files; build OK.
+
+- Done: LocalListView UI integration (sort-mode selector, search field, tag-chip toggles, per-item details/Verlauf panel, quantity chooser) wired into render; category-override selection UI still open.
+## Phase 7: Tap behaviour setting, long press, settings UI
+
+### Branch `phase/7-tap-setting-long-press` (pushed)
+
+### Done
+- `src/lib/settings.ts` — `TapBehaviour` type (`check` | `details`), channel-prefixed key `einkaufszettel3000.<channel>.tapBehaviour`, `loadTapBehaviour` default `check`, `saveTapBehaviour` persists and dispatches `settings-changed`.
+- `src/lib/settings.test.ts` (4 tests) and `src/features/lists/useLongPress.test.ts` (4 tests).
+- `src/features/lists/ListTile` — whole-tile click respects `tapBehaviour` (check or open detail view); long press (500 ms) or the `⋯` button opens the item menu; click suppressed after a long press.
+- `src/features/lists/ItemMenu` (Details / Abhaken / Löschen) and `src/features/lists/ItemDetailView` (name, qty, unit, “Noch zuhause”, note, list, category, “Gekauft”, collapsed Verlauf).
+- `src/features/lists/LocalListView` — tap-behaviour toggle in header, sort-mode select, search input, cross-tag chips, filter integration of search/tag filters, tiles via `ListTile`.
+- Phase 6 UI integration completed: sort selector, search field, tag chips, details/Verlauf panel, quantity chooser wired into `LocalListView`.
+- Full suite: 111 tests / 19 files, typecheck 0, lint 0 (4 pre-existing warnings), build OK.
+
+### Not verified
+- Real-phone touch behaviour (long-press triggers contextmenu on some Android browsers; the hook uses pointer events).
+- PWA install / offline opening not yet tested on device.
+
+### Open questions
+- None yet.
