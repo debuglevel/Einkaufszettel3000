@@ -5,13 +5,14 @@ import { LocalListStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
 import type { GroupState } from '../../domain/fold'
+import type { Quantity } from '../../domain/types'
 
 export interface LocalListController {
   state: GroupState | null
   error: string | null
   loading: boolean
   refresh(): Promise<void>
-  addItem(name: string): Promise<void>
+  addItem(name: string, qty?: Quantity): Promise<void>
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
@@ -65,8 +66,8 @@ export function useLocalList(): LocalListController {
   )
 
   const addItem = useCallback(
-    (name: string) => run(async (store) => {
-      await store.addItem(name)
+    (name: string, qty?: Quantity) => run(async (store) => {
+      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' })
     }),
     [run],
   )

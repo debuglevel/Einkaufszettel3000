@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import styles from './localList.module.css'
 import { useLocalList } from './useLocalList'
 import { selectList, selectOpenItems } from '../../domain/selectors'
+import { parseItemInput } from '../../lib/parseInput'
 
 export default function LocalListView() {
   const { state, error, loading, addItem, checkItem, undoCheckItem, deleteItem } = useLocalList()
@@ -23,8 +24,9 @@ export default function LocalListView() {
     if (name === '') {
       return
     }
+    const parsed = parseItemInput(name)
     setNewItemName('')
-    await addItem(name)
+    await addItem(parsed.name, parsed.qty ?? undefined)
   }, [newItemName, addItem])
 
   const handleCheck = useCallback(

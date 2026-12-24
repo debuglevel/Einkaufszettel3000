@@ -151,6 +151,11 @@ export class LocalListStore {
     await this.appendOp('item.delete', { itemId })
   }
 
+  /** Set the "noch zuhause" quantity of an item (SPEC §8.3/§8.4). */
+  public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
+    await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
+  }
+
   public async restoreItem(itemId: string): Promise<void> {
     await this.appendOp('item.restore', { itemId })
   }
