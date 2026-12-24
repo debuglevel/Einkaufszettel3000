@@ -134,12 +134,17 @@ export class LocalListStore {
     return this.repository.getAllOps()
   }
 
-  public async addItem(name: string, qty: Quantity = { amount: 1, unit: 'Stk' }, note?: string): Promise<string> {
+  public async addItem(
+    name: string,
+    qty: Quantity = { amount: 1, unit: 'Stk' },
+    note?: string,
+    listId: string = DEFAULT_LIST_ID,
+  ): Promise<string> {
     await this.ensureDefaultList()
     const itemId = crypto.randomUUID()
     await this.appendOp(
       'item.create',
-      { itemId, listId: DEFAULT_LIST_ID, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID },
+      { itemId, listId, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID },
     )
     return itemId
   }

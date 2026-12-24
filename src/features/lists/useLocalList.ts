@@ -14,7 +14,7 @@ export interface LocalListController {
   error: string | null
   loading: boolean
   refresh(): Promise<void>
-  addItem(name: string, qty?: Quantity): Promise<void>
+  addItem(name: string, qty?: Quantity, listId?: string): Promise<void>
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
@@ -70,8 +70,8 @@ export function useLocalList(): LocalListController {
   )
 
   const addItem = useCallback(
-    (name: string, qty?: Quantity) => run(async (store) => {
-      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' })
+    (name: string, qty?: Quantity, listId?: string) => run(async (store) => {
+      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId)
     }),
     [run],
   )
