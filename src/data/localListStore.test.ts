@@ -57,7 +57,7 @@ describe('LocalListStore', () => {
     const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, now: () => TEST_NOW })
     await store.init()
     await store.addItem('Brot')
-    await database.delete() // simulate reload: close and reopen same IndexedDB database
+    database.close() // simulate reload: close the connection, keep the data
 
     const database2 = createAppDatabase()
     const repository2 = createOpsRepository(database2)

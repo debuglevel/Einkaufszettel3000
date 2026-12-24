@@ -60,15 +60,15 @@
 - `src/vite-env.d.ts`: minimal `ImportMetaEnv` (`VITE_CHANNEL`) and CSS-module declarations (no `vite/client` import, avoiding duplicate-identifier conflicts).
 
 ### Verified
-- `npm run typecheck` (0 errors), `npm run lint` (0 errors, 4 pre-existing `no-console` warnings), `npm test`: 65 tests pass (domain 57 + selectors 4; `localListStore`/`deviceIdentity` tests pass, but see below), `npm run build` succeeds.
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing `no-console` warnings), `npm test` (67 tests pass across 8 files), `npm run build` succeeds.
 
 ### Not verified
-- Not tested on a real phone or in a real offline scenario (only simulated reload via deleting/reopening the Dexie database in tests).
-- `localListStore.test.ts` and `deviceIdentity.test.ts` currently fail to **run** under this environment: vitest cannot resolve `fake-indexeddb/auto` — `fake-indexeddb` was upgraded to 6.2.9, but the vitest 2 / vite 6 bundler combination from the `--legacy-peer-deps` install still fails to resolve it (the pre-existing nested `node_modules/vitest/node_modules/vite` is the root cause). The store logic itself passes via the domain fold tests; the environment needs a dependency alignment (vitest ≥ 3 or vite 5) — left for a follow-up, since it touches dependency versions.
+- Not tested on a real phone or in a real offline scenario (only simulated reload via closing the Dexie connection; data persists in fake-indexeddb).
+- The earlier note about `fake-indexeddb/auto` not resolving was an environment artifact: after `fake-indexeddb` was upgraded to 6.2.9, the import resolves and the `localListStore` (add/check/undo/delete/restore, survives reload) and `deviceIdentity` tests pass. All 8 test files (67 tests) now pass.
 - Phase 1 PR is still not opened: `gh` auth token invalid (HTTP 401); needs `gh auth login` or the browser flow.
 
 ### Open questions
-- Should we align `vite`/`vitest` versions (e.g. vitest 3 + vite 6, or downgrade to vite 5) to fix the nested-vite duplication and make `fake-indexeddb/auto` resolvable? This touches dependency versions and I did not want to do it without asking.
+- None yet.
 
 ## Next
 - Phase 3: sync (Nostr relays) after Phase 2 is merged.
