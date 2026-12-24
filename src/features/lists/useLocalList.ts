@@ -6,6 +6,8 @@ import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
 import type { GroupState } from '../../domain/fold'
 import type { Quantity } from '../../domain/types'
+import type { ItemHistoryEntry } from '../../domain/itemHistory'
+import { itemHistory } from '../../domain/itemHistory'
 
 export interface LocalListController {
   state: GroupState | null
@@ -16,6 +18,8 @@ export interface LocalListController {
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
+  setAtHome(itemId: string, qty: Quantity): Promise<void>
+  getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
 }
 
 let pendingStore: Promise<LocalListStore> | null = null
@@ -84,6 +88,33 @@ export function useLocalList(): LocalListController {
     [run],
   )
 
-  return { state, error, loading, refresh, addItem, checkItem, undoCheckItem, deleteItem }
+  const setAtHome = useCallback(
+    async (itemId: string, qty: Quantity) => {
+      try {
+        const store = await (pendingStore ??= openStore())
+        await store.setAtHome(itemId, qty)
+        setState(await store.loadState())
+        setError(null)
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [pendingStore, openStore, run],
+  )
+
+  const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      const ops = await store.getOps()
+      return itemHistory(ops, itemId)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return []
+    }
+  }, [pendingStore, openStore, setError])
+
+  return { state, error, loading, refresh, addItem, checkItem, undoCheckItem, deleteItem, setAtHome, getItemHistory }
 }
 

@@ -126,4 +126,6 @@
 - Verified: typecheck 0 errors; categorise tests pass (5/5).
 
 ### Not done yet
-- Sort by category (= aisle order default), A–Z, recently added, manual; search field filter; tag filter chips; UI to pick/save `category.override`.
+- Domain helpers done: `sortItems` (`src/domain/sort.ts`), `searchItems` (`src/domain/search.ts`), `tagFilters` (`src/domain/tagFilters.ts`), `detailView` (`src/domain/detailView.ts`); store extensions `getOps()`, `setAtHome`, `setCategoryOverride` in `src/data/localListStore.ts`; `useLocalList` exposes `setAtHome`/`getItemHistory`.
+- Not done yet: LocalListView UI integration (sort-mode selector, search field, tag-chip toggles, per-item details/Verlauf panel, quantity chooser) wired into render; category-override selection UI.
+- Verified: typecheck 0 errors; lint 0 errors; `npm test` 103 tests pass across 17 files; build OK.
