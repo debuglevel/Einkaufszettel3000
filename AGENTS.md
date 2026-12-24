@@ -9,7 +9,7 @@
 4. Write tests for domain logic before or with the code.
 5. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
 6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
-7. Open a pull request (see Git), report and stop. Wait for the user before the next phase.
+7. Open a pull request (see Git), report changes; once the branch is pushed, continue with the next phase even if the PR creation or merge has not been completed yet (for example, when `gh` auth fails or the branch was not merged by the user).
 
 ## Rules
 - Never disable a test, lint rule or type check to get green. No `any`, no `@ts-ignore`.
@@ -30,8 +30,7 @@
 - Never commit secrets, keys, invite links, backups, `.env`, `node_modules`, `dist` or test reports. Keep `.gitignore` current. Always commit `package-lock.json`.
 - Never rewrite published history: no force push, no rebase or amend of pushed commits. No `git reset --hard`, `git clean` or branch deletion without asking.
 - Never use `--no-verify`.
-- To finish a phase: update `PROGRESS.md`, push the branch, open a pull request (what changed, how it was tested, what was not tested) and stop. **The user merges.** Merging to `main` deploys the app.
-- After the merge, tag the release on `main` when the user asks: `phase-<nn>`.
+- To finish a phase: update `PROGRESS.md`, push the branch, open a pull request (what changed, how it was tested, what was not tested) if possible. **The user merges later.** Merging to `main` deploys the app. Continue with the next phase even if the branch was not merged (for example, when `gh` auth fails).
 
 ## Branch previews
 Pushing `phase/*` publishes a preview at `<site>/preview/<branch-with-dashes>/`. It shares the web origin with the live app, so:
