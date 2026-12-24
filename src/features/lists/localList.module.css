@@ -1,0 +1,145 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.header {
+  margin-bottom: 8px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.addForm {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  font-size: 1rem;
+}
+
+.addButton {
+  padding: 0 16px;
+  border-radius: 12px;
+  border: none;
+  background: #3b82f6;
+  color: #ffffff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.addButton:hover {
+  background: #2563eb;
+}
+
+.empty,
+.loading,
+.error {
+  color: #64748b;
+  text-align: center;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 2px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.tile:active {
+  transform: scale(0.98);
+}
+
+.checkButton {
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: none;
+  background: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.checkButton:hover {
+  background: #f1f5f9;
+}
+
+.itemName {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qty {
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.deleteButton {
+  align-self: flex-end;
+  margin-top: auto;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #ef4444;
+  cursor: pointer;
+  font-size: 0.75rem;
+}
+
+.deleteButton:hover {
+  background: #fee2e2;
+}
+
+.snackbar {
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  font-weight: 600;
+}
+
+.undoButton {
+  margin-left: 10px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: none;
+  background: #ffffff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.undoButton:hover {
+  background: #fef2c2;
+}
+
+.hint {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  margin-top: auto;
+}
+

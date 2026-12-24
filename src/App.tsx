@@ -1,6 +1,7 @@
 import React from 'react'
 import { useTheme } from './lib/theme-context'
 import styles from './ui/styles/app.module.css'
+import LocalListView from './features/lists/LocalListView'
 
 export default function App(): React.ReactElement {
   const themeContext = useTheme()
@@ -21,8 +22,7 @@ export default function App(): React.ReactElement {
         </button>
       </header>
       <main className={styles.appMain}>
-        <p>Willkommen bei Einkaufszettel3000.</p>
-        <p>Diese App läuft lokal-first und ist auch offline verfügbar.</p>
+        <LocalListView />
       </main>
     </div>
   )
