@@ -328,7 +328,7 @@
 
 ### Done
 - `src/sync/syncEngine.ts` — SyncEngine: polls mailbox events via injected `readEvents`, dedups by event id, validates ops per group via `validateOp`, forwards newly seen ops via `onOps`; `start()/stop()/checkNow()` with configurable poll interval. Network-free and dependency-injected, so it is fully unit-testable.
-- `src/sync/syncEngine.test.ts` — 3 tests: forward-new-valid-ops-exactly-once, ignore ops for a different group, repeated polling while started / no polls after stop (fake timers). All pass.
+- `src/sync/syncEngine.test.ts` — 8 tests: forward-new-valid-ops-exactly-once, ignore ops for a different group, repeated polling while started / no polls after stop (fake timers), publishOp validates and forwards a new op, publishOp ignores wrong group, fold incoming ops into state using foldOps, filters ops by topic, dedupe by event id. All pass.
 - Mailbox `readMailboxEvents` now gracefully ignores malformed JSON payloads instead of throwing (external-data robustness), fixed in Phase 14 and verified by 7 mailbox tests.
 
 ### Not verified
