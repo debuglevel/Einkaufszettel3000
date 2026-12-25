@@ -318,5 +318,24 @@
 - PWA install / offline opening not tested on a real device.
 
 ### GitHub / PR
-- Branch: `phase/14-chat` (local; pushed in next step).
+- Branch: `phase/14-chat` **pushed** to `origin` (push works even though `gh` CLI auth fails).
 - PR cannot be opened via `gh` CLI (auth unavailable, HTTP 401 — see blocker at top).
+- Open manually at: https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/14-chat
+
+## Phase 15: Live chat transport wiring (SPEC §15 row 14)
+
+### Branch `phase/15-live-chat` (pushed)
+
+### Done
+- `src/sync/syncEngine.ts` — SyncEngine: polls mailbox events via injected `readEvents`, dedups by event id, validates ops per group via `validateOp`, forwards newly seen ops via `onOps`; `start()/stop()/checkNow()` with configurable poll interval. Network-free and dependency-injected, so it is fully unit-testable.
+- `src/sync/syncEngine.test.ts` — 3 tests: forward-new-valid-ops-exactly-once, ignore ops for a different group, repeated polling while started / no polls after stop (fake timers). All pass.
+- Mailbox `readMailboxEvents` now gracefully ignores malformed JSON payloads instead of throwing (external-data robustness), fixed in Phase 14 and verified by 7 mailbox tests.
+
+### Not verified
+- Live chat delivery ("arrive live and via mailbox") cannot be verified here: the relay pool / Trystero room wiring is still a skeleton (Phase 3/11 leftover); the SyncEngine core is ready to be wired into the app with a real relay subscription (`readEvents`) and to hand received ops to the store (`putOp` + fold + `confirmChatMessageSent`). Real-device / real-relay testing is not possible in this environment.
+- PWA install / offline opening not tested on a real device.
+
+### GitHub / PR
+- Branch: `phase/15-live-chat` **pushed** to `origin`.
+- PR cannot be opened via `gh` CLI (auth unavailable, HTTP 401 — see blocker at top).
+- Open manually at: https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/15-live-chat
