@@ -206,3 +206,29 @@
 ### Open questions
 - None yet.
 
+
+## Phase 11: Nostr mailbox transport (SPEC §6.2, §15)
+
+### Branch `phase/11-mailbox` (from up-to-date `main` or `phase/10-group-keys-control-join`)
+- Event kind **30078** (NIP-78). Content = AES-GCM (random IV) of `{control?: SignedEvent[], ops: SignedEvent[]}` encrypted with `payloadKey`, plaintext ≤ 24 KB per chunk.
+- Tags: `['d', '<chunkIndex>']`, `['t', mailboxTopic]`, `['expiration', ISO + 90 days]`.
+- Outer event signed with device's own key so relays cannot link groups across devices. Authenticity comes from inner signatures.
+- Each device publishes only its own ops (except archive in §5.5 whose `d` tags are `a<chunkIndex>`).
+- Publish 5 s after last change (debounce), hide on `visibilitychange` to hidden, republish everything if older than 7 days.
+- Read on app start, return to foreground, reconnect, and subscribe while open: `{kinds:[30078], '#t':[topic]}`.
+- Control entries published under the topic of the epoch they were signed in.
+
+### Implementation (`src/sync/mailbox.ts`)
+- `createMailboxTransport(db, context, opts)` → `SyncTransport` implementing SPEC §3 contract:
+  - `start(groupContext)`, `stop()`, `publish(ops)`, `onReceive(callback)`, `status()`.
+  - Debounced publish (5 s); tracks `mailbox-last-publish-at` for 7-day full-republish rule.
+  - Encrypts chunks with AES-GCM using `context.payloadKey`; decrypts with same key.
+  - Reads events via `readMailboxEvents(events, topic, payloadKey)`.
+- Mailbox topic derived from epoch key (SPEC §6.2, §15).
+
+### Not verified
+- Full end-to-end join flow on real phone / two devices (network relays not configured here).
+- Real Trystero room joining and mailbox publication.
+
+### Open questions
+- None yet.

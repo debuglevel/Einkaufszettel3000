@@ -26,6 +26,10 @@ export interface GroupContext {
   roomId: string
   /** Trystero room password (HKDF-derived). */
   roomPassword: string
+  /** HKDF-derived payload key (hex) used to encrypt mailbox content (SPEC §6.2). */
+  payloadKey: string
+  /** HKDF-derived mailbox topic (hex) for kind-30078 events (SPEC §6.2). */
+  mailboxTopic: string
   /** Trystero app id, channel-prefixed so previews never join live rooms (AGENTS.md). */
   appId: string
   /** Optional TURN server credentials (SPEC §6.1), stored locally. */
