@@ -1,0 +1,68 @@
+.memberRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: #f0f4f8;
+  margin: 6px 0;
+}
+
+.memberAvatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--avatar-bg, #ffe0b2);
+  color: var(--avatar-fg, #111);
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.memberName {
+  font-weight: 500;
+}
+
+.memberRole {
+  font-size: 12px;
+  color: #64748b;
+  margin-left: 4px;
+}
+
+.deviceRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dotOnline {
+  background: #22c55e;
+}
+
+.dotOffline {
+  background: #ef4444;
+}
+
+.labelOnline {
+  color: #22c55e;
+}
+
+.labelOffline {
+  color: #ef4444;
+}
+
+.lastSeen {
+  font-size: 11px;
+  margin-left: 4px;
+  color: #94a3b8;
+}

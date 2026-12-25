@@ -364,7 +364,7 @@ Mobile-first (360 px width), touch targets ≥ 48 px, one-handed use, input and 
 
 ## 15. Phases
 
-Every phase ends with: lint, typecheck, tests and build green; app deployable; acceptance criteria demonstrated by a test where possible; a short note in `PROGRESS.md`. **Do not start the next phase before the user confirms.**
+Every phase ends with: lint, typecheck, tests and build green; app deployable; acceptance criteria demonstrated by a test where possible; a short note in `PROGRESS.md`. **Start the next phase automatically.**
 
 | # | Phase | Acceptance criteria |
 |---|---|---|

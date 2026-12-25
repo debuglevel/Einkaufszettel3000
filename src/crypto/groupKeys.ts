@@ -37,7 +37,7 @@ async function hkdfFromEpochKey(
     epochKey as unknown as ArrayBuffer,
     { name: 'HKDF', hash: 'SHA-256' },
     false,
-    [],
+    ['deriveBits'],
   )
   const digest = await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(0), info: new TextEncoder().encode(info) },

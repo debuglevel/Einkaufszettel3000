@@ -13,7 +13,7 @@ async function hkdfExtract(secret: string, info: string, salt: string = ''): Pro
     secretBytes,
     { name: 'HKDF', hash: 'SHA-256' },
     false,
-    []
+    ['deriveBits']
   )
   const digest = await crypto.subtle.deriveBits(
     { name: 'HKDF', hash: 'SHA-256', salt: saltBytes, info: infoBytes },

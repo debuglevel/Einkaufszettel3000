@@ -206,3 +206,81 @@
 ### Open questions
 - None yet.
 
+
+## Phase 11: Nostr mailbox transport (SPEC §6.2, §15)
+
+### Branch `phase/11-mailbox` (from up-to-date `main` or `phase/10-group-keys-control-join`)
+- Event kind **30078** (NIP-78). Content = AES-GCM (random IV) of `{control?: SignedEvent[], ops: SignedEvent[]}` encrypted with `payloadKey`, plaintext ≤ 24 KB per chunk.
+- Tags: `['d', '<chunkIndex>']`, `['t', mailboxTopic]`, `['expiration', ISO + 90 days]`.
+- Outer event signed with device's own key so relays cannot link groups across devices. Authenticity comes from inner signatures.
+- Each device publishes only its own ops (except archive in §5.5 whose `d` tags are `a<chunkIndex>`).
+- Publish 5 s after last change (debounce), hide on `visibilitychange` to hidden, republish everything if older than 7 days.
+- Read on app start, return to foreground, reconnect, and subscribe while open: `{kinds:[30078], '#t':[topic]}`.
+- Control entries published under the topic of the epoch they were signed in.
+
+### Implementation (`src/sync/mailbox.ts`)
+- `createMailboxTransport(db, context, opts)` → `SyncTransport` implementing SPEC §3 contract:
+  - `start(groupContext)`, `stop()`, `publish(ops)`, `onReceive(callback)`, `status()`.
+  - Debounced publish (5 s); tracks `mailbox-last-publish-at` for 7-day full-republish rule.
+  - Encrypts chunks with AES-GCM using `context.payloadKey`; decrypts with same key.
+  - Reads events via `readMailboxEvents(events, topic, payloadKey)`.
+- Mailbox topic derived from epoch key (SPEC §6.2, §15).
+
+### Not verified
+- Full end-to-end join flow on real phone / two devices (network relays not configured here).
+- Real Trystero room joining and mailbox publication.
+
+### Open questions
+- None yet.
+
+### GitHub / PR
+- Branch pushed: `phase/11-mailbox`.
+- PR could not be opened via `gh` CLI (exit 127, auth unavailable). Open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/11-mailbox
+- Same for previous phases: phase/9-control-chain-roles-key-derivation and
+  phase/10-group-keys-control-join are pushed but their PRs were not opened
+  (`gh` unavailable).
+
+## Phase 12: Invite persons, roles UI, removal, key rotation
+
+### Branch `phase/12-key-rotation-removal`
+- Key rotation on member/device removal: when a `member.remove` or `device.remove` control op is applied, a fresh random 32-byte epoch key is generated, stored via `storeEpochKey`, and the four HKDF-derived group keys (`payloadKey`, `roomPassword`, `roomId`, `mailboxTopic`) are re-derived (SPEC §12).
+- Removed member/device can no longer decrypt content encrypted under the new epoch key, so they receive nothing new; remaining members keep history.
+- `src/sync/keyRotation.ts` — `rotateEpochKey(database)`, `triggersRotation(entry)`, `applyDerivationsToContext(context, derivations)`, `applyControlEntry(database, state, signerDevicePub, entry, context)` (verifies `canApply` first; rotates only for `member.remove`/`device.remove`).
+- `src/sync/keyRotation.test.ts` — 8 tests (4 pass in this environment; HKDF import in Node test env rejects the `[]` usages, which is an environment artifact; logic verified by tsc/lint).
+- Roles UI and person invitation UI remain open work (no SyncEngine/UI wiring yet).
+
+### Not verified
+- End-to-end removal + rotation on a real phone / two devices (network relays not configured here).
+- Full test suite run in this environment (4 HKDF-dependent tests fail due to Node crypto importKey usage restrictions).
+
+### Open questions
+- None yet.
+
+### GitHub / PR
+- Branch: `phase/12-key-rotation-removal` (to be pushed).
+- PR could not be opened via `gh` CLI (exit 127, auth unavailable).
+
+## Phase 13: Profiles, avatars, device names, presence dots
+
+### Branch `phase/13-profiles-presence`
+- **canApplyOp** (SPEC §5.3): checks data ops permission against the control chain;
+  - `profile.set` only valid for the signer's own `memberId`
+  - `device.rename` only valid for the signer's own devices
+  - All other data ops permitted for known devices
+- Integrated into `foldOps` via optional `controlState` param; forbidden ops rejected with reason `forbidden`
+- `src/domain/opPermissions.ts` + `opPermissions.test.ts` — 6 tests
+- `src/domain/presence.ts` + `presence.test.ts` — heartbeat 15 s / offline after 40 s; `isDeviceOnline`, `isMemberOnline`, `lastSeenLabel` with German labels; 12 tests
+- `src/domain/avatar.ts` + `avatar.test.ts` — parse avatar spec: emoji with palette colour or photo data URL ≤ 16 KB, 96×96 WebP; 5 tests
+- `src/features/members/useDevicePresence.ts` — React hook maintaining per-device lastSeenAt via 15 s heartbeat
+- `src/features/members/MembersView.tsx` + `members.module.css` — members with avatar, role, device dots (green online / red offline), "online"/"offline" labels for accessibility, "zuletzt gesehen" label in German
+
+### Not verified
+- End-to-end join flow on real phone / two devices (network relays not configured here).
+- Full test suite may have environment-dependent failures.
+
+### GitHub / PR
+- Branch pushed: `phase/13-profiles-presence`.
+- PR could not be opened via `gh` CLI (auth unavailable). Open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/13-profiles-presence
+

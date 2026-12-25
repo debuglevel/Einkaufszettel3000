@@ -14,6 +14,7 @@ export type OpRejectionReason =
   | 'wrong-group'
   | 'hlc-device-mismatch'
   | 'too-far-in-future'
+  | 'forbidden'
 
 export type OpValidationResult =
   | { ok: true; op: SignedOp; body: OpBody }
