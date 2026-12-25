@@ -8,12 +8,17 @@ import type { DeviceIdentity } from '../crypto/deviceIdentity'
 import type { OpsRepository } from './opsRepository'
 import { selectList, selectOpenItems } from '../domain/selectors'
 
+import { CHAINS } from '../domain/store'
+import type { ChainDef, ChainId } from '../domain/store'
+
 const DEFAULT_LIST_ID = 'default-list'
 const DEFAULT_LIST_NAME = 'Einkauf'
 const DEFAULT_CATEGORY_ID = 'sonstiges'
 const CHAT_TEXT_MAX_CHARS = 2000
 const PENDING_CHAT_MESSAGE_IDS_KEY = 'chat-pending-message-ids'
 const CHAT_LAST_READ_HLC_KEY = 'chat-last-read-hlc'
+const CHAIN_PREF_KEY = 'chain-preferences'
+const SELECTED_CHAIN_KEY = 'selected-chain'
 
 /** Minimal device-local key/value store (Dexie `meta` table). */
 export interface MetaStore {
@@ -204,6 +209,42 @@ export class LocalListStore {
   public async setChatLastReadHlc(hlc: string): Promise<void> {
     if (this.meta === null) return
     await this.meta.put(CHAT_LAST_READ_HLC_KEY, hlc)
+  }
+
+  // ---- Store chains (SPEC §9) ----
+
+  /** Read which chains are marked "oft"/"selten" (defaults to all true). */
+  public async getChainPreferences(): Promise<Record<string, boolean>> {
+    if (this.meta === null) return {}
+    const value = await this.meta.get(CHAIN_PREF_KEY)
+    return typeof value === 'object' && value !== null ? (value as Record<string, boolean>) : {}
+  }
+
+  /** Mark a chain as "oft" (true) or "selten" (false). */
+  public async setChainPreference(chainId: ChainId, oft: boolean): Promise<void> {
+    if (this.meta === null) return
+    const prefs = await this.getChainPreferences()
+    prefs[chainId] = oft
+    await this.meta.put(CHAIN_PREF_KEY, prefs)
+  }
+
+  /** Read the currently selected chain for store view. */
+  public async getSelectedChain(): Promise<string | null> {
+    if (this.meta === null) return null
+    const value = await this.meta.get(SELECTED_CHAIN_KEY)
+    return typeof value === 'string' ? value : null
+  }
+
+  /** Select a chain for store view (or null to leave store view). */
+  public async selectChain(chainId: string | null): Promise<void> {
+    if (this.meta === null) return
+    await this.meta.put(SELECTED_CHAIN_KEY, chainId)
+  }
+
+  /** Get available chains with their preferences applied. */
+  public async getChainsWithPreferences(): Promise<ChainDef[]> {
+    const prefs = await this.getChainPreferences()
+    return CHAINS.map((chain) => ({ ...chain, oft: prefs[chain.id] ?? true }))
   }
 
   public async getTiles(): Promise<ListTilesState> {

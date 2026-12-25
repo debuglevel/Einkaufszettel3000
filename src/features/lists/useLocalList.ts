@@ -6,6 +6,7 @@ import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
 import type { GroupState } from '../../domain/fold'
 import type { Quantity, SignedOp } from '../../domain/types'
+import type { ChainDef } from '../../domain/store'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { itemHistory } from '../../domain/itemHistory'
 
@@ -27,6 +28,11 @@ export interface LocalListController {
   confirmChatMessageSent(messageId: string): Promise<void>
   getChatLastReadHlc(): Promise<string | null>
   setChatLastReadHlc(hlc: string): Promise<void>
+  getChainPreferences(): Promise<Record<string, boolean>>
+  setChainPreference(chainId: string, oft: boolean): Promise<void>
+  getSelectedChain(): Promise<string | null>
+  selectChain(chainId: string | null): Promise<void>
+  getChainsWithPreferences(): Promise<ChainDef[]>
   getDevicePub(): Promise<string | null>
 }
 
@@ -189,6 +195,48 @@ export function useLocalList(): LocalListController {
     [run],
   )
 
+  // ---- Store chains (SPEC §9) ----
+
+  const getChainPreferences = useCallback(
+    async (): Promise<Record<string, boolean>> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getChainPreferences()
+    },
+    [],
+  )
+
+  const setChainPreference = useCallback(
+    async (chainId: string, oft: boolean) => {
+      const store = await (pendingStore ??= openStore())
+      await store.setChainPreference(chainId, oft)
+    },
+    [],
+  )
+
+  const getSelectedChain = useCallback(
+    async (): Promise<string | null> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getSelectedChain()
+    },
+    [],
+  )
+
+  const selectChain = useCallback(
+    async (chainId: string | null) => {
+      const store = await (pendingStore ??= openStore())
+      await store.selectChain(chainId)
+    },
+    [],
+  )
+
+  const getChainsWithPreferences = useCallback(
+    async (): Promise<ChainDef[]> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getChainsWithPreferences()
+    },
+    [],
+  )
+
   const getDevicePub = useCallback(async (): Promise<string | null> => {
     try {
       const store = await (pendingStore ??= openStore())
@@ -217,6 +265,11 @@ export function useLocalList(): LocalListController {
     getChatLastReadHlc,
     setChatLastReadHlc,
     getDevicePub,
+    getChainPreferences,
+    setChainPreference,
+    getSelectedChain,
+    selectChain,
+    getChainsWithPreferences,
     getOps,
   }
 }

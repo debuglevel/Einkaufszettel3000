@@ -77,6 +77,36 @@ describe('LocalListStore', () => {
     expect(tiles.items.map((item) => item.name)).toEqual(['Brot'])
     await database2.delete()
   })
+
+  it('stores chain preferences as "oft"/"selten" (SPEC §9)', async () => {
+    const { database, store } = await createStore()
+    expect(await store.getChainPreferences()).toEqual({})
+    await store.setChainPreference('REWE', false)
+    const prefs = await store.getChainPreferences()
+    expect(prefs['REWE']).toBe(false)
+    await database.delete()
+  })
+
+  it('chains with preferences default to "oft" and are extensible', async () => {
+    const { database, store } = await createStore()
+    await store.setChainPreference('dm', false)
+    const chains = await store.getChainsWithPreferences()
+    expect(chains.map((chain) => chain.id)).toEqual(['REWE', 'ALDI', 'Lidl', 'Kaufland', 'dm'])
+    expect(chains.find((chain) => chain.id === 'dm')?.oft).toBe(false)
+    expect(chains.find((chain) => chain.id === 'REWE')?.oft).toBe(true)
+    expect(chains.find((chain) => chain.id === 'dm')?.type).toBe('drugstore')
+    await database.delete()
+  })
+
+  it('selects a chain for store view and persists it', async () => {
+    const { database, store } = await createStore()
+    expect(await store.getSelectedChain()).toBeNull()
+    await store.selectChain('ALDI')
+    expect(await store.getSelectedChain()).toBe('ALDI')
+    await store.selectChain(null)
+    expect(await store.getSelectedChain()).toBeNull()
+    await database.delete()
+  })
 })
 
 describe('LocalListStore chat messages', () => {
