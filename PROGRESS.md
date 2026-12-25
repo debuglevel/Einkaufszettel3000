@@ -230,5 +230,21 @@
 - Full end-to-end join flow on real phone / two devices (network relays not configured here).
 - Real Trystero room joining and mailbox publication.
 
+- Mailbox topic derived from epoch key (SPEC §6.2, §15).
+
+### Not verified
+- Full end-to-end join flow on real phone / two devices (network relays not configured here).
+- Real Trystero room joining and mailbox publication.
+
+### Open questions
+- None yet.
+
+### GitHub / PR
+- Branch pushed: `phase/11-mailbox`.
+- PR could not be opened via `gh` CLI (exit 127, auth unavailable). Open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/11-mailbox
+- Same for previous phases: phase/9-control-chain-roles-key-derivation and
+  phase/10-group-keys-control-join are pushed but their PRs were not opened
+  (`gh` unavailable).
 ### Open questions
 - None yet.
