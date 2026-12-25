@@ -352,3 +352,29 @@
 ### Open questions
 - Which features belong in the initial toggle set vs left for later?
 - Should feature flags be replicated across devices via the control chain or stored locally per device?
+
+## TODO item: Group sharing / joining from the UI (SPEC §7)
+
+### Branch `todo/group-sharing-join-ui`
+
+### Done
+- Control chain is now persisted and used by the app (SPEC §5.2): new Dexie `control` table (db version 2) + `src/data/controlRepository.ts`; `src/domain/controlEvents.ts` signs kind-9901 events and folds the hash-linked chain from the genesis (group id = genesis event id, `genesis` uses `groupId: ''`); orphaned/unlinked entries are reported, not applied.
+- Fixed a latent domain bug found on the way: `parseControlBody` produced payloads without the `type` field (zod stripped it), so `canApply`/`applyControl` switches never matched for parsed bodies. Every `controlPayloadSchemas` entry now includes `type: z.literal(...)`.
+- Refined `canApply` for `invite.create` (SPEC §7): device invitations for the signer's own member are allowed for every member; person invitations stay owner/admin.
+- `src/sync/joinQueue.ts`: join-request queue — the joiner stores a request (name, device name, device public key) encrypted with an AES-GCM key HKDF-derived from the invitation secret (the epoch key embedded in the link); the approver decrypts it with their own epoch key and both sides show the same 4-character confirmation code.
+- `src/sync/joinFlow.ts`: `ensureControlChain` (first device becomes owner via genesis), `createInvite` (appends `invite.create`, returns the `#/join/<base64url(payload)>` link), `approveJoinRequest` (appends `member.add`/`device.add`, stores the welcome = control chain + epoch key, NIP-44-encrypted to the joiner device), `takeWelcome` (decrypt + verify genesis id equals the link's `groupId`), `importWelcome` (persist chain + epoch key on the joiner).
+- UI: new "Gruppe" tab (`src/features/group/GroupView.tsx` + `useGroup`): members and roles from the control chain, the two SPEC §7 invite actions (device invite for every member, person invite gated to owner/admin), QR code via `qrcode`, copyable link, Web Share button, pending join requests with code and "Annehmen"/"Ablehnen". `src/features/join/JoinView.tsx` + `useJoin` render the joiner flow when the app is opened with `#/join/…` (App.tsx parses the hash): form (name for persons, device name), pending state with the SPEC text, success state after the welcome import.
+- `src/data/appDatabase.ts`: shared Dexie singleton; `useLocalList.openStore` now uses it instead of opening a second connection.
+- Tests (18 new, suite now 215): `src/domain/controlEvents.test.ts` (chain fold, orphans, wrong group id, tampered signature, dedupe, permission rules incl. the member/device-invite refinement), `src/sync/joinFlow.test.ts` (end-to-end invite → join request → approve → welcome → import across two databases; expired link, wrong `groupId`, empty names, member cannot create person invites), `src/features/join/JoinView.test.tsx` (invalid/expired link, form submit, device-kind hides the name field, pending code + text, success).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing `no-console` warnings in `createLogger.ts`), `npm test` (215 tests pass across 31 files), `npm run build` (PWA + SW generated).
+
+### Not verified
+- Cross-device delivery: the join-request queue and the welcome are exchanged through the shared channel database (IndexedDB), so the full flow works between two tabs of the same browser, not yet between two devices — that needs the Trystero room / Nostr mailbox topic wiring derived from the invitation secret (the pre-existing transport gap, see TODO "Audit: modules only used in tests").
+- Op-archive publication under the current epoch after approval (SPEC §7.4) needs the relay pool.
+- Key rotation on member/device removal is not applied to the welcome path yet (no removal UI).
+- No manual test on a real phone; QR code rendering and Web Share only exercised through unit-level rendering, not on a device.
+
+### Open questions
+- None blocking; the transport delivery follow-ups are tracked in TODO.md.

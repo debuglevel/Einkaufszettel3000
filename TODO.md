@@ -2,13 +2,18 @@
 
 ## Group sharing / joining from the UI (SPEC §7)
 
-- [ ] Problem: it is currently impossible to share/join a social group from the UI. The invite/join logic already exists in `src/sync/join.ts` (`buildJoinLink`, `encodeJoinPayload`, `decodeJoinPayload`, `confirmationCode`, `encryptWelcome`/`decryptWelcome`), but it is only used by `src/sync/join.test.ts` — no screen calls it.
-- [ ] Wire it up per SPEC §7: two actions in the Gruppe screen — "Mich mit einem weiteren Gerät hinzufügen" (any member) and "Jemanden einladen" (owner/admin only, check role via control chain).
-- [ ] Show each invite as QR code (render with the already-installed `qrcode` package) **and** as a copyable link (`<appUrl>#/join/<base64url(payload)>`), plus a Web Share API button.
-- [ ] Joiner flow: open link → validate/decode payload with zod → enter name (persons) and device name → generate key pair → send encrypted join request via Trystero room + mailbox topic derived from `secret` → show pending state ("Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen.").
-- [ ] Approver flow: show "X möchte beitreten" with the 4-character confirmation code (also shown to joiner), **manual confirmation always**, then append `member.add`/`device.add` and return the NIP-44-encrypted welcome (control chain + current epoch key); publish an op archive under the current epoch (SPEC §7.4).
-- [ ] Joiner verification: chain's genesis id must equal `groupId` before accepting.
-- [ ] Tests: end-to-end invite → join → approve round-trip; invalid/expired link rejection; wrong `groupId` rejection.
+- [x] Problem: it is currently impossible to share/join a social group from the UI. The invite/join logic already exists in `src/sync/join.ts` (`buildJoinLink`, `encodeJoinPayload`, `decodeJoinPayload`, `confirmationCode`, `encryptWelcome`/`decryptWelcome`), but it is only used by `src/sync/join.test.ts` — no screen calls it.
+- [x] Wire it up per SPEC §7: two actions in the Gruppe screen — "Mich mit einem weiteren Gerät hinzufügen" (any member) and "Jemanden einladen" (owner/admin only, check role via control chain).
+- [x] Show each invite as QR code (render with the already-installed `qrcode` package) **and** as a copyable link (`<appUrl>#/join/<base64url(payload)>`), plus a Web Share API button.
+- [x] Joiner flow: open link → validate/decode payload with zod → enter name (persons) and device name → generate key pair → send encrypted join request via Trystero room + mailbox topic derived from `secret` → show pending state ("Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen."). *(Implemented up to the encrypted join request; delivery currently goes through the shared channel database, not yet the Trystero/mailbox transports — see remaining work below.)*
+- [x] Approver flow: show "X möchte beitreten" with the 4-character confirmation code (also shown to joiner), **manual confirmation always**, then append `member.add`/`device.add` and return the NIP-44-encrypted welcome (control chain + current epoch key); publish an op archive under the current epoch (SPEC §7.4). *(Op-archive publication still needs the mailbox transport wiring.)*
+- [x] Joiner verification: chain's genesis id must equal `groupId` before accepting.
+- [x] Tests: end-to-end invite → join → approve round-trip; invalid/expired link rejection; wrong `groupId` rejection.
+
+**Remaining work (needs the still-unwired transports):**
+- [ ] Deliver the join request and the welcome across devices via the Trystero room / Nostr mailbox topic derived from the invitation secret (the queue is channel-local today: it works between tabs of the same browser, not yet between two devices).
+- [ ] Publish the op archive under the current epoch after approval (SPEC §7.4, needs relay pool wiring).
+- [ ] Key rotation on member/device removal is not yet applied to the welcome path (no removal flow in the UI yet).
 
 
 ## Phase 19: Feature toggles per social group
