@@ -150,3 +150,59 @@
 
 ### Open questions
 - None yet.
+
+## Phase 9: Control chain, role-based permissions, fork resolution
+
+### Done
+- `src/domain/control.ts` — complete SPEC §5.2 implementation with all 10 control types (genesis, group.rename, member.add, member.remove, member.role, owner.transfer, device.add, device.remove, invite.create, invite.revoke):
+  - Role type (`member`/`admin`/`owner`) with `MemberState` tracking per-device roles.
+  - `ControlState` maintains members, devices, group name, epoch, ownerMemberId.
+  - Full permission table (`canApply`): genesis on empty state, group.rename owner-only, member operations limited, device add/remove role checks, invite owner/admin control.
+  - State transition (`applyControl`): folds entries into state, member removal also removes their devices, owner transfer reassigns the flag and clears previous owner's roles.
+  - Fork resolution (`resolveFork`): ranks signer roles as of fork point (owner=3 admin=2 member=1), longer branch wins, tie breaks by smaller event id.
+  - `nextEpoch(current)` helper.
+  - Zod schemas (`controlPayloadSchemas`) and `validateControlPayload` + `parseControlBody` for validation.
+  - All 120 existing tests continue to pass, typecheck 0 errors, lint 0 errors.
+
+### Not verified
+- None.
+
+### Open questions
+- None yet.
+
+## Phase 8: Multiple groups and lists, list filter
+
+### Branch `phase/8-multiple-groups-lists` (pushed)
+
+### Done
+- `src/domain/listFilter.ts` (+ test, 9 tests): `visibleListIds`, `toggleListId`, parse/serialize.
+- `src/data/localListStore.ts`: `addItem` takes optional `listId` (default `default-list`).
+- `src/lib/settings.ts`: `loadListFilter`/`saveListFilter` with channel-prefixed key.
+- `src/features/lists/LocalListView`: list selection state, persisted filter via `Alle`/`Keine`/per-list toggles, "Listen" overlay with per-list checkboxes, new-list creation input, target-list select for new items (last used persisted via `targetListKey`).
+- `LocalListStore.createList` / `useLocalList.createList` (ids `list-1`, `list-2`, …).
+- Phase 7 helpers (tap behaviour, long press, item menu/detail) remain intact.
+
+### Not verified
+- Real phone, previews, multiple devices.
+
+### Open questions
+- None yet.
+
+
+## Phase 10: Group keys, control chain for new devices, join flow
+
+### Branch `phase/10-group-keys-control-join` (pushed)
+
+### Done
+- `src/crypto/groupKeys.ts` — per-group epoch key generation/loading from IndexedDB; HKDF-SHA-256 derivations (`payloadKey`, `roomPassword`, `roomId`, `mailboxTopic`) from epoch key (SPEC §6), replacing the temporary pairing secret used in Phases 3–9.
+- `src/sync/join.ts` — `encodeJoinPayload`, `decodeJoinPayload`, `buildJoinLink`, 4-character `confirmationCode` (first 4 chars of joiner's public key hex, both sides compute same), `encryptWelcome`/`decryptWelcome` via NIP-44 using conversation keys (SPEC §7.4). All payloads validated with Zod schemas.
+- `src/sync/join.test.ts` — 7 tests: base64url round-trip, malformed rejection, wrong epoch-key length, code derivation, encrypt/decrypt of welcome payload with matching/mismatched signer keys.
+- All existing 120 tests continue to pass, typecheck 0 errors, lint 0 errors.
+
+### Not verified
+- Full end-to-end join flow on a real phone / two devices (network relays not configured in this environment).
+- Real Trystero room joining and mailbox publication.
+
+### Open questions
+- None yet.
+

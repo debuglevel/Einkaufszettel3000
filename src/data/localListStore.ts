@@ -85,6 +85,21 @@ export class LocalListStore {
     }
   }
 
+  public async createList(name: string, color?: string): Promise<string> {
+    await this.ensureDefaultList()
+    const ops = await this.repository.getAllOps()
+    let userListCount = 0
+    for (const op of ops) {
+      const body = parseOpBody(op)
+      if (body !== null && body.type === 'list.create' && body.payload.listId !== DEFAULT_LIST_ID) {
+        userListCount += 1
+      }
+    }
+    const newListId = `list-${userListCount + 1}`
+    await this.appendOp('list.create', { listId: newListId, name, color })
+    return newListId
+  }
+
   private async nextSeq(): Promise<number> {
     const ops = await this.repository.getAllOps()
     let maxSeq = 0

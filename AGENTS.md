@@ -9,7 +9,7 @@
 4. Write tests for domain logic before or with the code.
 5. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
 6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
-7. Open a pull request (see Git), report changes; once the branch is pushed, continue with the next phase even if the PR creation or merge has not been completed yet (for example, when `gh` auth fails or the branch was not merged by the user).
+7. Open a pull request (see Git), report changes; once the branch is pushed, **continue immediately with the next phase** — never pause to ask "when ready" or wait for user confirmation, PR creation, or merge (for example, when `gh` auth fails or the branch was not merged by the user).
 
 ## Rules
 - Never disable a test, lint rule or type check to get green. No `any`, no `@ts-ignore`.
@@ -19,6 +19,7 @@
 - Never log secrets. Validate all external data with zod.
 - Say clearly what you could not test (real phone, public relays, different networks).
 - If the same problem fails three times, stop and explain it.
+- **Continue-mode note:** when `gh`/GitHub auth is unavailable or a PR cannot be opened or merged, do not pause to ask "when ready" — record what could not be done in `PROGRESS.md`, confirm the branch is pushed, and continue immediately with the next phase. Phase work never waits on PR creation, user confirmation, or merge.
 
 ## Git
 - Start every session with `git status` and `git log --oneline -10`. If there are uncommitted changes you did not make, ask before touching them.
