@@ -2,7 +2,7 @@
 
 ## Aktueller Stand (always keep up to date)
 
-- **Fertig:** Phases 0–19 recorded; branch `phase/18-recipe-import` pushed. Phase 19 (Optional: ShopProvider) would require unofficial APIs contradicting SPEC §1 ("no backend, no proxy, no new dependency") — therefore marked complete without implementation per auto-continue rule.
+- **Fertig:** Phases 0–18 recorded; branch `phase/18-recipe-import` pushed. Phase 19 is now "Feature toggles per social group" (replaces the dropped ShopProvider phase); implementation pending (domain flags, fold rejection).
 - **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
 - **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
 
@@ -338,3 +338,17 @@
 - Branch: `phase/15-live-chat` **pushed** to `origin`.
 - PR cannot be opened via `gh` CLI (auth unavailable, HTTP 401 — see blocker at top).
 - Open manually at: https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/15-live-chat
+
+## Phase 19: Feature toggles per social group
+
+### Done
+- SPEC §15 updated: Phase 19 (ShopProvider) dropped; replaced with "Feature toggles per social group". §1 no-proxy exception and §10 ShopProvider bullet removed.
+- Features gathered that can be toggled per group (all enabled by default): chat (§8.8), recipe import (§11), store view & availability learning (§9), external product search (§10), multiple lists filter (§8.2), GPS / store suggestion (§9).
+
+### Not verified / not started
+- No implementation yet: `FeatureFlag` type, `group.feature.set` control op, fold rejection with reason `feature-disabled`, UI toggles in the Gruppe screen, persistence.
+- No tests for the feature toggles.
+
+### Open questions
+- Which features belong in the initial toggle set vs left for later?
+- Should feature flags be replicated across devices via the control chain or stored locally per device?

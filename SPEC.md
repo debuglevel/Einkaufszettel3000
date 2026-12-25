@@ -9,7 +9,7 @@ This file is the single source of truth. Work through the phases in §15 in orde
 ## 1. Hard constraints
 
 - TypeScript (`strict: true`), React, Vite. No `any` in committed code.
-- Static hosting on GitHub Pages, deployed by GitHub Actions. **No backend, no database server, no proxy** (exception: optional Phase 19).
+- Static hosting on GitHub Pages, deployed by GitHub Actions. **No backend, no database server, no proxy.**
 - Installable PWA on Android (no Play Store, no TWA). Also works in desktop browsers.
 - Fully usable offline. Every user action writes to the local database first and never waits for the network.
 - No accounts, no passwords. Identity = cryptographic keys on the device.
@@ -329,7 +329,6 @@ A registry merges results from all enabled providers; the UI knows nothing about
 - `LearnedProvider` (C): from group history and `availability.set`.
 - `OpenFactsProvider` (A): Open Food Facts, Open Beauty Facts, Open Products Facts. **Search only on explicit user action or on opening the detail view, never per keystroke** (the search endpoint is limited to 10 requests/min). Cache responses and images in IndexedDB/Cache Storage for offline use. Show attribution (ODbL data, CC BY-SA images). Store data there is patchy: never treat absence as "not available". Verify CORS in the browser before building on an endpoint.
 - Preload: for items on the list, fetch variants in the background (rate-limited queue) while online, so images are available in the shop.
-- `ShopProvider` (B): Phase 19 only.
 
 ## 11. Recipe import (no proxy)
 
@@ -387,7 +386,9 @@ Every phase ends with: lint, typecheck, tests and build green; app deployable; a
 | 16 | Stores, branches, GPS suggestion, store view, aisle order, learning (C) | Store view follows §9 three states |
 | 17 | Provider registry, LearnedProvider, OpenFactsProvider (A), images offline | Cached images visible offline; fake third provider plugs in without UI changes |
 | 18 | Recipe import | JSON-LD and microdata fixtures import via review screen; source link works |
-| 19 | *Optional:* ShopProvider (B: dm, REWE …) | **Ask the user first.** These internal APIs are unofficial, may break or violate terms of use, and probably need a proxy because of CORS, which contradicts §1 |
+| 19 | Feature toggles per social group | Owner/admin can enable/disable optional features per group (chat, recipe import, store view & availability learning, external product search). All features enabled by default; off features hide their UI and reject their ops on fold |
+
+Optional features can be toggled per social group by owner/admin via a `group.feature.set` control op (permission checked against the control chain). All flags default to `true` on new groups. When a feature is off, its entry points are hidden in the UI and its operations are rejected during fold with reason `feature-disabled`, so a disabled feature stays off for every member of the group.
 
 **Temporary pairing (Phases 3–9).** There is no control chain yet: one default group, a random pairing secret in the link fragment (`#/pair/<secret>`), `groupId` = SHA-256 of the secret, and every device knowing the secret is accepted. The secret takes the place of the epoch key for the §6.1 derivations. Ops are signed from the start. Keep this logic in one module; Phase 10 deletes it. Data created before Phase 10 is test data: Phase 10 may wipe it after telling the user. Additional groups from Phase 8 stay local until Phase 10.
 

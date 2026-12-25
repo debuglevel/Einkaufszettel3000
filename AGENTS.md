@@ -4,12 +4,13 @@
 
 ## Workflow
 1. Read `PROGRESS.md` (create it if missing) to find the current phase.
-2. Read `SPEC.md` §1–§3 and the sections relevant to that phase.
-3. Write a short task list, then implement **only that phase**, in small steps.
-4. Write tests for domain logic before or with the code.
-5. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
-6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
-7. Open a pull request (see Git), report changes; once the branch is pushed, **continue immediately with the next phase** — never pause to ask "when ready" or wait for user confirmation, PR creation, or merge (for example, when `gh` auth fails or the branch was not merged by the user).
+2. Read `TODO.md` (create it if missing) for user-requested pending tasks. After the current phase is finished, work the top unchecked item there before starting the next SPEC phase; check it off when done and record blockers in `PROGRESS.md`.
+3. Read `SPEC.md` §1–§3 and the sections relevant to that phase.
+4. Write a short task list, then implement **only that phase**, in small steps.
+5. Write tests for domain logic before or with the code.
+6. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
+7. Update `PROGRESS.md`: what is done, what was not verified, open questions.
+8. Open a pull request (see Git), report changes; once the branch is pushed, **continue immediately with the next phase** — never pause to ask "when ready" or wait for user confirmation, PR creation, or merge (for example, when `gh` auth fails or the branch was not merged by the user).
 
 8. **Auto-continue:** Once a phase is pushed and PROGRESS.md updated, begin the *next* phase immediately — no summary-only reply, no waiting for `gh` auth, no asking "when ready". Record blockers in PROGRESS.md and keep going.
 
