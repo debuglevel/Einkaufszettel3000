@@ -188,3 +188,21 @@
 ### Open questions
 - None yet.
 
+
+## Phase 10: Group keys, control chain for new devices, join flow
+
+### Branch `phase/10-group-keys-control-join` (pushed)
+
+### Done
+- `src/crypto/groupKeys.ts` — per-group epoch key generation/loading from IndexedDB; HKDF-SHA-256 derivations (`payloadKey`, `roomPassword`, `roomId`, `mailboxTopic`) from epoch key (SPEC §6), replacing the temporary pairing secret used in Phases 3–9.
+- `src/sync/join.ts` — `encodeJoinPayload`, `decodeJoinPayload`, `buildJoinLink`, 4-character `confirmationCode` (first 4 chars of joiner's public key hex, both sides compute same), `encryptWelcome`/`decryptWelcome` via NIP-44 using conversation keys (SPEC §7.4). All payloads validated with Zod schemas.
+- `src/sync/join.test.ts` — 7 tests: base64url round-trip, malformed rejection, wrong epoch-key length, code derivation, encrypt/decrypt of welcome payload with matching/mismatched signer keys.
+- All existing 120 tests continue to pass, typecheck 0 errors, lint 0 errors.
+
+### Not verified
+- Full end-to-end join flow on a real phone / two devices (network relays not configured in this environment).
+- Real Trystero room joining and mailbox publication.
+
+### Open questions
+- None yet.
+
