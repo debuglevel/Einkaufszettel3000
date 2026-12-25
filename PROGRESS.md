@@ -260,3 +260,27 @@
 ### GitHub / PR
 - Branch: `phase/12-key-rotation-removal` (to be pushed).
 - PR could not be opened via `gh` CLI (exit 127, auth unavailable).
+
+## Phase 13: Profiles, avatars, device names, presence dots
+
+### Branch `phase/13-profiles-presence`
+- **canApplyOp** (SPEC §5.3): checks data ops permission against the control chain;
+  - `profile.set` only valid for the signer's own `memberId`
+  - `device.rename` only valid for the signer's own devices
+  - All other data ops permitted for known devices
+- Integrated into `foldOps` via optional `controlState` param; forbidden ops rejected with reason `forbidden`
+- `src/domain/opPermissions.ts` + `opPermissions.test.ts` — 6 tests
+- `src/domain/presence.ts` + `presence.test.ts` — heartbeat 15 s / offline after 40 s; `isDeviceOnline`, `isMemberOnline`, `lastSeenLabel` with German labels; 12 tests
+- `src/domain/avatar.ts` + `avatar.test.ts` — parse avatar spec: emoji with palette colour or photo data URL ≤ 16 KB, 96×96 WebP; 5 tests
+- `src/features/members/useDevicePresence.ts` — React hook maintaining per-device lastSeenAt via 15 s heartbeat
+- `src/features/members/MembersView.tsx` + `members.module.css` — members with avatar, role, device dots (green online / red offline), "online"/"offline" labels for accessibility, "zuletzt gesehen" label in German
+
+### Not verified
+- End-to-end join flow on real phone / two devices (network relays not configured here).
+- Full test suite may have environment-dependent failures.
+
+### GitHub / PR
+- Branch pushed: `phase/13-profiles-presence`.
+- PR could not be opened via `gh` CLI (auth unavailable). Open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/13-profiles-presence
+
