@@ -1,8 +1,16 @@
 # Progress
 
+## Aktueller Stand (always keep up to date)
+
+- **Fertig:** Phases 0–13 pushed and updated in PROGRESS.md; branch `phase/13-profiles-presence` (Phase 13) created from up-to-date `main`.
+- **Nächste Phase:** 14 — Chat (SPEC §8.8), branch `phase/14-chat`, SPEC §15.5 chat messages arrive live + mailbox.
+- **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Recorded in PROGRESS.md line ~262; work continues without it.
+- **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
+
 ## Phase 0: Scaffold, layers, logger, lint, CI, Pages, PWA shell, themes
 
 ### Done
+
 - Vite + React 19 + TypeScript (strict) scaffold with the layer structure `src/domain`, `src/data`, `src/crypto`, `src/sync`, `src/providers`, `src/features`, `src/ui`, `src/lib` (domain is empty so far; pure TS starts in Phase 1).
 - `createLogger(namespace)` with levels debug/info/warn/error and timestamped console output (`src/lib/createLogger.ts`).
 - Theme support: CSS custom properties for light/dark (`src/index.css`), `ThemeProvider`/`useTheme` (`src/lib/theme-context.tsx`), persisted in `localStorage` under `einkaufszettel3000.theme`, toggle button in `App.tsx`.
