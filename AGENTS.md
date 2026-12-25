@@ -19,6 +19,7 @@
 - Never log secrets. Validate all external data with zod.
 - Say clearly what you could not test (real phone, public relays, different networks).
 - If the same problem fails three times, stop and explain it.
+- **Continue-mode note:** when `gh`/GitHub auth is unavailable or a PR cannot be opened or merged, do not pause to ask "when ready" — record what could not be done in `PROGRESS.md`, confirm the branch is pushed, and continue immediately with the next phase. Phase work never waits on PR creation, user confirmation, or merge.
 
 ## Git
 - Start every session with `git status` and `git log --oneline -10`. If there are uncommitted changes you did not make, ask before touching them.
