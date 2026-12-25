@@ -18,6 +18,12 @@ export function listFilterKey(): string {
   return `einkaufszettel3000.${channel}.listFilter`
 }
 
+/** Last used list for new items (SPEC §8.2, local only). */
+export function targetListKey(): string {
+  const channel = import.meta.env.VITE_CHANNEL ?? 'live'
+  return `einkaufszettel3000.${channel}.targetList`
+}
+
 /** Load the tap behaviour; defaults to 'check'. */
 export function loadTapBehaviour(): TapBehaviour {
   try {

@@ -6,9 +6,10 @@ import { sortItems } from '../../domain/sort'
 import type { SortMode } from '../../domain/sort'
 import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
-import { visibleListIds, type ListSelection } from '../../domain/listFilter'
+import { visibleListIds, toggleListId, type ListSelection } from '../../domain/listFilter'
 import { parseItemInput } from '../../lib/parseInput'
 import { loadTapBehaviour, saveTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
+import { targetListKey } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
 import ListTile from './ListTile'
 import ItemMenu from './ItemMenu'
@@ -26,6 +27,7 @@ export default function LocalListView() {
     undoCheckItem,
     deleteItem,
     setAtHome,
+    createList,
     getItemHistory,
   } = useLocalList()
   const [newItemName, setNewItemName] = useState('')
@@ -39,6 +41,22 @@ export default function LocalListView() {
   const [activeTags, setActiveTags] = useState<string[]>([])
   const [listSelection, setListSelection] = useState<ListSelection>('all')
   const [listFilterOpen, setListFilterOpen] = useState(false)
+  const [newListName, setNewListName] = useState('')
+  const [targetListId, setTargetListId] = useState<string>(() => {
+    try {
+      const stored = localStorage.getItem(targetListKey())
+      return stored ?? 'default-list'
+    } catch {
+      return 'default-list'
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(targetListKey(), targetListId)
+    } catch {
+      // ignore storage errors
+    }
+  }, [targetListId])
   const listSelectionLoaded = useRef(false)
 
   useEffect(() => {
@@ -71,8 +89,8 @@ export default function LocalListView() {
     }
     const parsed = parseItemInput(name)
     setNewItemName('')
-    await addItem(parsed.name, parsed.qty ?? undefined)
-  }, [newItemName, addItem])
+    await addItem(parsed.name, parsed.qty ?? undefined, targetListId)
+  }, [newItemName, addItem, targetListId])
 
   const handleCheck = useCallback(
     async (itemId: string) => {
@@ -121,6 +139,28 @@ export default function LocalListView() {
     setTapBehaviour(next)
     saveTapBehaviour(next)
   }, [tapBehaviour])
+
+  const handleListToggle = useCallback(
+    (listId: string) => {
+      if (state === null) {
+        return
+      }
+      const ids = Object.keys(state.lists).filter((id) => state.lists[id]?.deleted === false)
+      const next = toggleListId(listSelection, listId, ids)
+      setListSelection(next)
+      saveListFilter(next)
+    },
+    [state, listSelection],
+  )
+
+  const handleCreateList = useCallback(async () => {
+    const name = newListName.trim()
+    if (name === '') {
+      return
+    }
+    setNewListName('')
+    await createList(name)
+  }, [newListName, createList])
 
 
   if (loading) {
@@ -188,6 +228,16 @@ export default function LocalListView() {
           placeholder="Artikel hinzufügen"
           aria-label="Artikel hinzufügen"
         />
+        <select
+          className={styles.sortSelect}
+          value={targetListId}
+          onChange={(event) => setTargetListId(event.target.value)}
+          aria-label="Ziel-Liste"
+        >
+          {listIds.map((listId) => (
+            <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
+          ))}
+        </select>
         <button type="submit" className={styles.addButton}>
           Hinzufügen
         </button>
@@ -242,11 +292,37 @@ export default function LocalListView() {
           justifyContent: 'center',
           zIndex: 20,
         }}>
-          <div style={{background: '#fff', padding: '20px', borderRadius: '8px', textAlign: 'center', maxWidth: '300px'}}>
-            <button style={{marginRight: '10px'}} onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
-            <button style={{marginLeft: '10px'}} onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
-            <span style={{margin: '10px 0'}}>{listIds.length > 0 ? listIds.join(', ') : 'Keine Listen'}</span>
-            <button style={{marginTop: '10px'}} onClick={() => setListFilterOpen(false)}>Schließen</button>
+          <div style={{background: '#fff', padding: '20px', borderRadius: '8px', textAlign: 'center', maxWidth: '350px'}}>
+            <h4 style={{margin: '0 0 12px 0'}}>Listenfilter</h4>
+            {listIds.length === 0 ? (
+              <p style={{margin: '8px 0'}}>Keine Listen vorhanden.</p>
+            ) : (
+              <div>
+                {listIds.map((listId) => (
+                  <label key={listId} style={{display: 'block', margin: '6px 0'}}>
+                    <input
+                      type="checkbox"
+                      checked={visibleListIds([listId], listSelection).length > 0}
+                      onChange={() => handleListToggle(listId)}
+                      style={{marginRight: '6px'}}
+                    />{state.lists[listId]?.name ?? listId}
+                  </label>
+                ))}
+              </div>
+            )}
+            <button style={{marginRight: '8px'}} onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+            <button style={{marginLeft: '8px'}} onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+            {newListName ? null : (
+              <input
+                type="text"
+                value={newListName}
+                onChange={(e) => setNewListName(e.target.value)}
+                placeholder="Neue Liste"
+                style={{width: '100%', margin: '8px 0', padding: '4px'}}
+              />
+            )}
+            <button onClick={() => handleCreateList()} style={{marginTop: '8px'}}>Neue Liste anlegen</button>
+            <button style={{marginTop: '8px'}} onClick={() => setListFilterOpen(false)}>Schließen</button>
           </div>
         </div>
       ) : null}
