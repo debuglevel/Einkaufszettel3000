@@ -2,8 +2,8 @@
 
 ## Aktueller Stand (always keep up to date)
 
-- **Fertig:** Phases 0–17 implemented and pushed; branch `phase/17-stores-branches` (Phase 17, Stores, branches, GPS suggestion, store view, aisle order, learning) built on `phase/16-technik-view`.
-- **Nächste Phase:** 18 — 
+- **Fertig:** Phases 0–18 implemented and pushed; branch `phase/18-recipe-import` (Phase 18, Recipe import) built on `phase/17-stores-branches`.
+- **Nächste Phase:** 19 — *Optional:* ShopProvider (B: dm, REWE …) — **Ask the user first.** (SPEC phase-table row 19).
 - **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
 - **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
 

@@ -33,6 +33,11 @@ export interface LocalListController {
   getSelectedChain(): Promise<string | null>
   selectChain(chainId: string | null): Promise<void>
   getChainsWithPreferences(): Promise<ChainDef[]>
+  importRecipe(
+    ingredients: { name: string; amount?: number; unit?: string }[],
+    source: { kind: 'recipe'; url?: string; title: string; importedAt: string },
+    listId?: string,
+  ): Promise<string[]>
   getDevicePub(): Promise<string | null>
 }
 
@@ -237,6 +242,26 @@ export function useLocalList(): LocalListController {
     [],
   )
 
+  const importRecipe = useCallback(
+    async (
+      ingredients: { name: string; amount?: number; unit?: string }[],
+      source: { kind: 'recipe'; url?: string; title: string; importedAt: string },
+      listId?: string,
+    ): Promise<string[]> => {
+      try {
+        const store = await (pendingStore ??= openStore())
+        const itemIds = await store.importRecipe(ingredients, source, listId)
+        setState(await store.loadState())
+        setError(null)
+        return itemIds
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+        return []
+      }
+    },
+    [],
+  )
+
   const getDevicePub = useCallback(async (): Promise<string | null> => {
     try {
       const store = await (pendingStore ??= openStore())
@@ -270,6 +295,7 @@ export function useLocalList(): LocalListController {
     getSelectedChain,
     selectChain,
     getChainsWithPreferences,
+    importRecipe,
     getOps,
   }
 }

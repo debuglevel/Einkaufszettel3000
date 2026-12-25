@@ -304,5 +304,34 @@ export class LocalListStore {
   public async restoreItem(itemId: string): Promise<void> {
     await this.appendOp('item.restore', { itemId })
   }
+
+  /**
+   * Recipe import (SPEC §11): adds each ingredient as an item with
+   * `source: ImportSource` so the detail view can link back to the recipe.
+   */
+  public async importRecipe(
+    ingredients: { name: string; amount?: number; unit?: string }[],
+    source: { kind: 'recipe'; url?: string; title: string; importedAt: string },
+    listId: string = DEFAULT_LIST_ID,
+  ): Promise<string[]> {
+    await this.ensureDefaultList()
+    const itemIds: string[] = []
+    for (const ingredient of ingredients) {
+      const itemId = crypto.randomUUID()
+      await this.appendOp(
+        'item.create',
+        {
+          itemId,
+          listId,
+          name: ingredient.name,
+          qty: { amount: ingredient.amount ?? 1, unit: (ingredient.unit ?? 'Stk') as Quantity['unit'] },
+          categoryId: DEFAULT_CATEGORY_ID,
+          source,
+        },
+      )
+      itemIds.push(itemId)
+    }
+    return itemIds
+  }
 }
 

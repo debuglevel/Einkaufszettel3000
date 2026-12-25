@@ -1,0 +1,39 @@
+.recipeSection {
+  padding: calc(var(--spacing-unit) * 4);
+}
+
+.recipeTitle {
+  font-size: 1.25rem;
+  margin-bottom: var(--spacing-unit) * 4;
+}
+
+.recipeList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-unit) * 2;
+  overflow-y: auto;
+}
+
+.recipeItem {
+  display: flex;
+  gap: var(--spacing-unit) * 4;
+}
+
+.recipeItem dt {
+  flex: 0;
+  white-space: nowrap;
+}
+
+.recipeItem dd {
+  margin: 0;
+}
+
+.recipeButtons {
+  display: flex;
+  gap: var(--spacing-unit) * 3;
+  margin-top: var(--spacing-unit) * 4;
+}
+
+.recipeButton {
+  flex: 1;
+}

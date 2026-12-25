@@ -6,13 +6,14 @@ import LocalListView from './features/lists/LocalListView'
 import ChatView from './features/chat/ChatView'
 import TechnikView from './features/technik/TechnikView'
 import StoreView from './features/store/StoreView'
+import RecipeImportView from './features/recipe-import/RecipeImportView'
 import { useChat } from './features/chat/useChat'
 
 export default function App(): ReactElement {
   const themeContext = useTheme()
   const theme = themeContext.theme
   const toggleTheme = themeContext.toggleTheme
-  const [activeTab, setActiveTab] = useState<'liste' | 'chat' | 'technik' | 'stores'>('liste')
+  const [activeTab, setActiveTab] = useState<'liste' | 'chat' | 'technik' | 'stores' | 'rezept'>('liste')
   const chat = useChat()
 
   return (
@@ -29,7 +30,7 @@ export default function App(): ReactElement {
         </button>
       </header>
       <main className={styles.appMain}>
-        {activeTab === 'liste' ? <LocalListView /> : activeTab === 'chat' ? <ChatView chat={chat} /> : activeTab === 'technik' ? <TechnikView /> : <StoreView />}
+        {activeTab === 'liste' ? <LocalListView /> : activeTab === 'chat' ? <ChatView chat={chat} /> : activeTab === 'technik' ? <TechnikView /> : activeTab === 'stores' ? <StoreView /> : <RecipeImportView />}
       </main>
       <nav className={styles.bottomNav}>
         <button
@@ -63,6 +64,14 @@ export default function App(): ReactElement {
           aria-label="Stores"
         >
           Stores
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'rezept' ? styles.navButtonActive : styles.navButton}
+          onClick={() => setActiveTab('rezept')}
+          aria-label="Rezept"
+        >
+          Rezept
         </button>
       </nav>
     </div>
