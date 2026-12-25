@@ -114,6 +114,7 @@ describe('foldOps: commutative and idempotent (SPEC §4.2)', () => {
       authorDevicePub: bobPub,
       text: 'Hallo!',
       hlc: formatHlc(TEST_WALL_MS, 2, bobPub),
+      createdAtMs: TEST_NOW_MS,
     })
   })
 })

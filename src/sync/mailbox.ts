@@ -106,7 +106,13 @@ export async function readMailboxEvents(
   }
 
   const plaintext = decryptedChunks.join('')
-  const parsed = mailboxBodySchema.safeParse(JSON.parse(plaintext))
+  let parsedJson: unknown
+  try {
+    parsedJson = JSON.parse(plaintext)
+  } catch {
+    return [] // malformed mailbox content is ignored (zod-validated external data)
+  }
+  const parsed = mailboxBodySchema.safeParse(parsedJson)
   if (!parsed.success) return []
 
   const ops: SignedOp[] = []

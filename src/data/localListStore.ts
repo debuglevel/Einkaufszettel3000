@@ -11,11 +11,21 @@ import { selectList, selectOpenItems } from '../domain/selectors'
 const DEFAULT_LIST_ID = 'default-list'
 const DEFAULT_LIST_NAME = 'Einkauf'
 const DEFAULT_CATEGORY_ID = 'sonstiges'
+const CHAT_TEXT_MAX_CHARS = 2000
+const PENDING_CHAT_MESSAGE_IDS_KEY = 'chat-pending-message-ids'
+const CHAT_LAST_READ_HLC_KEY = 'chat-last-read-hlc'
+
+/** Minimal device-local key/value store (Dexie `meta` table). */
+export interface MetaStore {
+  get(key: string): Promise<unknown>
+  put(key: string, value: unknown): Promise<void>
+}
 
 export interface LocalListStoreOptions {
   repository: OpsRepository
   device: DeviceIdentity
   groupId: string
+  meta?: MetaStore
   now?: () => number
 }
 
@@ -45,6 +55,7 @@ export class LocalListStore {
   private readonly device: DeviceIdentity
   private readonly groupId: string
   private readonly now: () => number
+  private readonly meta: MetaStore | null
   private clock: HybridClockState
 
   constructor(options: LocalListStoreOptions) {
@@ -52,7 +63,13 @@ export class LocalListStore {
     this.device = options.device
     this.groupId = options.groupId
     this.now = options.now ?? Date.now
+    this.meta = options.meta ?? null
     this.clock = createHybridClock(options.device.devicePub, this.now())
+  }
+
+  /** The device public key (used to align chat messages as own/other). */
+  public getDevicePub(): string {
+    return this.device.devicePub
   }
 
   async init(): Promise<void> {
@@ -130,6 +147,63 @@ export class LocalListStore {
   public async loadState(): Promise<GroupState> {
     const ops = await this.repository.getAllOps()
     return foldOps(ops, this.groupId, this.now()).state
+  }
+
+  // ---- Chat (SPEC §8.8) ----
+
+  private async readPendingChatMessageIds(): Promise<string[]> {
+    if (this.meta === null) return []
+    const value = await this.meta.get(PENDING_CHAT_MESSAGE_IDS_KEY)
+    if (!Array.isArray(value)) return []
+    return value.filter((entry): entry is string => typeof entry === 'string')
+  }
+
+  private async writePendingChatMessageIds(messageIds: string[]): Promise<void> {
+    if (this.meta === null) return
+    await this.meta.put(PENDING_CHAT_MESSAGE_IDS_KEY, messageIds)
+  }
+
+  /** Sends a chat message: signs and stores a `chat.message` op (max 2000 chars). */
+  public async sendChatMessage(text: string): Promise<string> {
+    const trimmed = text.trim()
+    if (trimmed.length === 0) {
+      throw new Error('Die Nachricht darf nicht leer sein.')
+    }
+    if (trimmed.length > CHAT_TEXT_MAX_CHARS) {
+      throw new Error('Die Nachricht darf höchstens 2000 Zeichen haben.')
+    }
+    const messageId = crypto.randomUUID()
+    await this.appendOp('chat.message', { messageId, text: trimmed })
+    const pendingIds = await this.readPendingChatMessageIds()
+    pendingIds.push(messageId)
+    await this.writePendingChatMessageIds(pendingIds)
+    return messageId
+  }
+
+  /** Message ids that were created locally but not confirmed by any relay/peer yet. */
+  public async getPendingChatMessageIds(): Promise<string[]> {
+    return this.readPendingChatMessageIds()
+  }
+
+  /** Marks a chat message as sent (called by the sync layer after confirmation). */
+  public async confirmChatMessageSent(messageId: string): Promise<void> {
+    const pendingIds = await this.readPendingChatMessageIds()
+    const index = pendingIds.indexOf(messageId)
+    if (index === -1) return
+    pendingIds.splice(index, 1)
+    await this.writePendingChatMessageIds(pendingIds)
+  }
+
+  /** Device-local HLC of the newest chat message the user has seen (unread badge). */
+  public async getChatLastReadHlc(): Promise<string | null> {
+    if (this.meta === null) return null
+    const value = await this.meta.get(CHAT_LAST_READ_HLC_KEY)
+    return typeof value === 'string' ? value : null
+  }
+
+  public async setChatLastReadHlc(hlc: string): Promise<void> {
+    if (this.meta === null) return
+    await this.meta.put(CHAT_LAST_READ_HLC_KEY, hlc)
   }
 
   public async getTiles(): Promise<ListTilesState> {

@@ -1,12 +1,17 @@
-import React from 'react'
+import { useState } from 'react'
+import type { ReactElement } from 'react'
 import { useTheme } from './lib/theme-context'
 import styles from './ui/styles/app.module.css'
 import LocalListView from './features/lists/LocalListView'
+import ChatView from './features/chat/ChatView'
+import { useChat } from './features/chat/useChat'
 
-export default function App(): React.ReactElement {
+export default function App(): ReactElement {
   const themeContext = useTheme()
   const theme = themeContext.theme
   const toggleTheme = themeContext.toggleTheme
+  const [activeTab, setActiveTab] = useState<'liste' | 'chat'>('liste')
+  const chat = useChat()
 
   return (
     <div className={styles.appRoot} data-theme={theme}>
@@ -22,8 +27,26 @@ export default function App(): React.ReactElement {
         </button>
       </header>
       <main className={styles.appMain}>
-        <LocalListView />
+        {activeTab === 'liste' ? <LocalListView /> : <ChatView chat={chat} />}
       </main>
+      <nav className={styles.bottomNav}>
+        <button
+          type="button"
+          className={activeTab === 'liste' ? styles.navButtonActive : styles.navButton}
+          onClick={() => setActiveTab('liste')}
+          aria-label="Liste"
+        >
+          Liste
+        </button>
+        <button
+          type="button"
+          className={activeTab === 'chat' ? styles.navButtonActive : styles.navButton}
+          onClick={() => setActiveTab('chat')}
+          aria-label="Chat"
+        >
+          Chat{chat.unreadCount > 0 ? ` (${chat.unreadCount})` : ''}
+        </button>
+      </nav>
     </div>
   )
 }

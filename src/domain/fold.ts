@@ -50,6 +50,7 @@ export interface ChatMessageState {
   authorDevicePub: DevicePublicKey
   text: string
   hlc: HlcString
+  createdAtMs: number
 }
 
 export interface ProfileState {
@@ -296,6 +297,7 @@ function applyOp(state: GroupState, event: Event, body: OpBody): void {
         authorDevicePub: event.pubkey,
         text: body.payload.text,
         hlc: body.hlc,
+        createdAtMs: event.created_at * 1000,
       }
       break
     case 'profile.set': {
