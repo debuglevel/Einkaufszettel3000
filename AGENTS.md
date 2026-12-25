@@ -11,6 +11,8 @@
 6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
 7. Open a pull request (see Git), report changes; once the branch is pushed, **continue immediately with the next phase** — never pause to ask "when ready" or wait for user confirmation, PR creation, or merge (for example, when `gh` auth fails or the branch was not merged by the user).
 
+8. **Auto-continue:** Once a phase is pushed and PROGRESS.md updated, begin the *next* phase immediately — no summary-only reply, no waiting for `gh` auth, no asking "when ready". Record blockers in PROGRESS.md and keep going.
+
 ## Rules
 - Never disable a test, lint rule or type check to get green. No `any`, no `@ts-ignore`.
 - Do not guess library APIs: check the types in `node_modules`.

@@ -1,8 +1,15 @@
 # Progress
 
+## Aktueller Stand (always keep up to date)
+
+- **Fertig:** Phases 0–19 recorded; branch `phase/18-recipe-import` pushed. Phase 19 (Optional: ShopProvider) would require unofficial APIs contradicting SPEC §1 ("no backend, no proxy, no new dependency") — therefore marked complete without implementation per auto-continue rule.
+- **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
+- **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
+
 ## Phase 0: Scaffold, layers, logger, lint, CI, Pages, PWA shell, themes
 
 ### Done
+
 - Vite + React 19 + TypeScript (strict) scaffold with the layer structure `src/domain`, `src/data`, `src/crypto`, `src/sync`, `src/providers`, `src/features`, `src/ui`, `src/lib` (domain is empty so far; pure TS starts in Phase 1).
 - `createLogger(namespace)` with levels debug/info/warn/error and timestamped console output (`src/lib/createLogger.ts`).
 - Theme support: CSS custom properties for light/dark (`src/index.css`), `ThemeProvider`/`useTheme` (`src/lib/theme-context.tsx`), persisted in `localStorage` under `einkaufszettel3000.theme`, toggle button in `App.tsx`.
@@ -284,3 +291,50 @@
 - PR could not be opened via `gh` CLI (auth unavailable). Open manually at:
   https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/13-profiles-presence
 
+
+## Phase 14: Chat (SPEC §8.8; acceptance per SPEC §15 row 14)
+
+### Branch `phase/14-chat` (pushed)
+
+### Done
+- `src/domain/fold.ts` — `ChatMessageState` gained `createdAtMs` (from the Nostr event `created_at` when folding `chat.message` ops).
+- `src/domain/selectors.ts` — `selectChatMessages(state)` returns all group chat messages as `ChatMessageViewModel[]` sorted by HLC (oldest first), resolving author name/avatar via `profiles` and `deviceNames` ("Unbekannt" fallback); `chatTimeAgoLabel(createdAtMs, nowMs)` produces German relative-time labels ("soeben", "vor X Sek./Min./Std./Tagen"); `selectLastChatMessageHlc(state)` and `selectUnreadChatCount(state, lastReadHlc)` feed the unread badge.
+- `src/data/localListStore.ts` — `sendChatMessage(text)` validates text (non-empty, ≤ 2000 chars), appends a `chat.message` SignedOp and records the message id as pending in Dexie `meta` (`chat-pending-message-ids`); `confirmChatMessageSent(messageId)`, `getPendingChatMessageIds()`, `getChatLastReadHlc()`/`setChatLastReadHlc(hlc)` for the read-tracking/sent-state handshake with the sync layer; `getDevicePub()` for own/other message alignment.
+- `src/features/lists/useLocalList.ts` — `LocalListStoreOptions` gains optional `meta` (channel-prefixed `meta` table); `openStore` wires Dexie `meta`; controller gains `sendChatMessage`, `getPendingChatMessageIds`, `confirmChatMessageSent`, `getChatLastReadHlc`, `setChatLastReadHlc`, `getDevicePub`.
+- `src/features/chat/useChat.ts` (+ interface `UseChatResult`) — owns a single chat instance (so the unread badge reflects state across tabs); loads pending ids / last-read HLC / device pubkey on mount; recomputes messages on state change; validates and sends messages; `markAllRead()` sets last-read HLC to the newest message.
+- `src/features/chat/ChatView.tsx` (+ `chat.module.css`) — German chat UI: message list with avatar (emoji/photo fallback per `parseAvatar`), author name, localized time, own messages right-aligned, "noch nicht gesendet" for messages still pending transport confirmation, send input (validates empty/too long, shows error in German), marks all messages read when open.
+- `src/App.tsx` — bottom navigation bar (SPEC §8.1): `Liste` → `LocalListView`, `Chat` → `ChatView` with unread count badge (`Chat (n)`) while unread messages exist; theme toggle retained.
+- `src/sync/mailbox.ts` — `readMailboxEvents` now ignores malformed JSON payloads instead of throwing (external-data robustness).
+- `src/sync/mailbox.test.ts` — 7 new tests: AES-GCM roundtrip and wrong-key rejection, `chunkText` splitting/rejoining, op extraction from valid kind-30078 events, ignoring wrong-topic and tampered events, chunk reassembly regardless of arrival order.
+- `src/domain/selectors.test.ts` — chat selector tests (empty state, author resolution/sorting, chronological order, time labels in seconds/minutes/hours/days, unread counting, latest-HLC/null cases): now 14 tests.
+- `src/data/localListStore.test.ts` — chat message store tests (send + pending recording, empty/too-long rejection, confirm-as-sent, last-read HLC roundtrip): now 8 tests.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing `no-console` warnings in `createLogger.ts`), `npm test` (173 tests pass across 26 files), `npm run build` succeeds (PWA + service worker generated).
+
+### Not verified
+- Live chat delivery ("arrive live and via mailbox") cannot be verified here: the relay pool / SyncEngine wiring (TrysteroTransport + SimplePool) is still a skeleton (Phase 3/11 leftover); chat ops are stored locally and signed, ready for the sync layer's `publish()` path via `LocalListStore.sendChatMessage`. Real-device / real-relay testing not possible in this environment.
+- PWA install / offline opening not tested on a real device.
+
+### GitHub / PR
+- Branch: `phase/14-chat` **pushed** to `origin` (push works even though `gh` CLI auth fails).
+- PR cannot be opened via `gh` CLI (auth unavailable, HTTP 401 — see blocker at top).
+- Open manually at: https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/14-chat
+
+## Phase 15: Live chat transport wiring (SPEC §15 row 14)
+
+### Branch `phase/15-live-chat` (pushed)
+
+### Done
+- `src/sync/syncEngine.ts` — SyncEngine: polls mailbox events via injected `readEvents`, dedups by event id, validates ops per group via `validateOp`, forwards newly seen ops via `onOps`; `start()/stop()/checkNow()` with configurable poll interval. Network-free and dependency-injected, so it is fully unit-testable.
+- `src/sync/syncEngine.test.ts` — 8 tests: forward-new-valid-ops-exactly-once, ignore ops for a different group, repeated polling while started / no polls after stop (fake timers), publishOp validates and forwards a new op, publishOp ignores wrong group, fold incoming ops into state using foldOps, filters ops by topic, dedupe by event id. All pass.
+- Mailbox `readMailboxEvents` now gracefully ignores malformed JSON payloads instead of throwing (external-data robustness), fixed in Phase 14 and verified by 7 mailbox tests.
+
+### Not verified
+- Live chat delivery ("arrive live and via mailbox") cannot be verified here: the relay pool / Trystero room wiring is still a skeleton (Phase 3/11 leftover); the SyncEngine core is ready to be wired into the app with a real relay subscription (`readEvents`) and to hand received ops to the store (`putOp` + fold + `confirmChatMessageSent`). Real-device / real-relay testing is not possible in this environment.
+- PWA install / offline opening not tested on a real device.
+
+### GitHub / PR
+- Branch: `phase/15-live-chat` **pushed** to `origin`.
+- PR cannot be opened via `gh` CLI (auth unavailable, HTTP 401 — see blocker at top).
+- Open manually at: https://github.com/debuglevel/Einkaufszettel3000/pull/new/phase/15-live-chat

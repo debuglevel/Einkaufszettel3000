@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createAppDatabase } from '../../data/db'
 import { createOpsRepository } from '../../data/opsRepository'
-import { LocalListStore } from '../../data/localListStore'
+import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
 import type { GroupState } from '../../domain/fold'
-import type { Quantity } from '../../domain/types'
+import type { Quantity, SignedOp } from '../../domain/types'
+import type { ChainDef } from '../../domain/store'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { itemHistory } from '../../domain/itemHistory'
 
@@ -21,6 +22,23 @@ export interface LocalListController {
   deleteItem(itemId: string): Promise<void>
   setAtHome(itemId: string, qty: Quantity): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
+  getOps(): Promise<SignedOp[]>
+  sendChatMessage(text: string): Promise<void>
+  getPendingChatMessageIds(): Promise<string[]>
+  confirmChatMessageSent(messageId: string): Promise<void>
+  getChatLastReadHlc(): Promise<string | null>
+  setChatLastReadHlc(hlc: string): Promise<void>
+  getChainPreferences(): Promise<Record<string, boolean>>
+  setChainPreference(chainId: string, oft: boolean): Promise<void>
+  getSelectedChain(): Promise<string | null>
+  selectChain(chainId: string | null): Promise<void>
+  getChainsWithPreferences(): Promise<ChainDef[]>
+  importRecipe(
+    ingredients: { name: string; amount?: number; unit?: string }[],
+    source: { kind: 'recipe'; url?: string; title: string; importedAt: string },
+    listId?: string,
+  ): Promise<string[]>
+  getDevicePub(): Promise<string | null>
 }
 
 let pendingStore: Promise<LocalListStore> | null = null
@@ -29,7 +47,16 @@ async function openStore(): Promise<LocalListStore> {
   const database = createAppDatabase()
   const repository = createOpsRepository(database)
   const device = await loadOrCreateDeviceIdentity(database)
-  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID })
+  const meta: MetaStore = {
+    get: async (key) => {
+      const entry = await database.meta.get(key)
+      return entry === undefined ? undefined : entry.value
+    },
+    put: async (key, value) => {
+      await database.meta.put({ key, value })
+    },
+  }
+  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, meta })
   await store.init()
   return store
 }
@@ -111,6 +138,16 @@ export function useLocalList(): LocalListController {
     [pendingStore, openStore, run],
   )
 
+  const getOps = useCallback(async (): Promise<SignedOp[]> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      return await store.getOps()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return []
+    }
+  }, [pendingStore, openStore, setError])
+
   const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
     try {
       const store = await (pendingStore ??= openStore())
@@ -122,6 +159,144 @@ export function useLocalList(): LocalListController {
     }
   }, [pendingStore, openStore, setError])
 
-  return { state, error, loading, refresh, addItem, createList, checkItem, undoCheckItem, deleteItem, setAtHome, getItemHistory }
+  const sendChatMessage = useCallback(
+    (text: string) => run(async (store) => {
+      await store.sendChatMessage(text)
+    }),
+    [run],
+  )
+
+  const getPendingChatMessageIds = useCallback(async (): Promise<string[]> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      return await store.getPendingChatMessageIds()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return []
+    }
+  }, [pendingStore, openStore, setError])
+
+  const confirmChatMessageSent = useCallback(
+    (messageId: string) => run(async (store) => {
+      await store.confirmChatMessageSent(messageId)
+    }),
+    [run],
+  )
+
+  const getChatLastReadHlc = useCallback(async (): Promise<string | null> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      return await store.getChatLastReadHlc()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return null
+    }
+  }, [pendingStore, openStore, setError])
+
+  const setChatLastReadHlc = useCallback(
+    (hlc: string) => run(async (store) => {
+      await store.setChatLastReadHlc(hlc)
+    }),
+    [run],
+  )
+
+  // ---- Store chains (SPEC §9) ----
+
+  const getChainPreferences = useCallback(
+    async (): Promise<Record<string, boolean>> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getChainPreferences()
+    },
+    [],
+  )
+
+  const setChainPreference = useCallback(
+    async (chainId: string, oft: boolean) => {
+      const store = await (pendingStore ??= openStore())
+      await store.setChainPreference(chainId, oft)
+    },
+    [],
+  )
+
+  const getSelectedChain = useCallback(
+    async (): Promise<string | null> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getSelectedChain()
+    },
+    [],
+  )
+
+  const selectChain = useCallback(
+    async (chainId: string | null) => {
+      const store = await (pendingStore ??= openStore())
+      await store.selectChain(chainId)
+    },
+    [],
+  )
+
+  const getChainsWithPreferences = useCallback(
+    async (): Promise<ChainDef[]> => {
+      const store = await (pendingStore ??= openStore())
+      return store.getChainsWithPreferences()
+    },
+    [],
+  )
+
+  const importRecipe = useCallback(
+    async (
+      ingredients: { name: string; amount?: number; unit?: string }[],
+      source: { kind: 'recipe'; url?: string; title: string; importedAt: string },
+      listId?: string,
+    ): Promise<string[]> => {
+      try {
+        const store = await (pendingStore ??= openStore())
+        const itemIds = await store.importRecipe(ingredients, source, listId)
+        setState(await store.loadState())
+        setError(null)
+        return itemIds
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+        return []
+      }
+    },
+    [],
+  )
+
+  const getDevicePub = useCallback(async (): Promise<string | null> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      return store.getDevicePub()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return null
+    }
+  }, [pendingStore, openStore, setError])
+
+  return {
+    state,
+    error,
+    loading,
+    refresh,
+    addItem,
+    createList,
+    checkItem,
+    undoCheckItem,
+    deleteItem,
+    setAtHome,
+    getItemHistory,
+    sendChatMessage,
+    getPendingChatMessageIds,
+    confirmChatMessageSent,
+    getChatLastReadHlc,
+    setChatLastReadHlc,
+    getDevicePub,
+    getChainPreferences,
+    setChainPreference,
+    getSelectedChain,
+    selectChain,
+    getChainsWithPreferences,
+    importRecipe,
+    getOps,
+  }
 }
 

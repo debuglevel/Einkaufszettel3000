@@ -21,3 +21,87 @@ export function selectRecentlyCheckedItems(state: GroupState, listId: string): I
     .sort((left, right) => compareHlc(left.doneHlc ?? left.lastHlc, right.doneHlc ?? right.lastHlc) || left.itemId.localeCompare(right.itemId))
 }
 
+/** Resolve author name/avatar from device pubkey using profiles and device names. */
+function resolveAuthor(authorDevicePub: string, state: GroupState): { name: string; avatar: string | null } {
+  const profile = state.profiles[authorDevicePub]
+  if (profile?.name) {
+    return { name: profile.name, avatar: profile.avatar }
+  }
+  const deviceName = state.deviceNames[authorDevicePub]
+  if (deviceName) {
+    return { name: deviceName, avatar: null }
+  }
+  return { name: 'Unbekannt', avatar: null }
+}
+
+/** Chat message view model for UI rendering. */
+export interface ChatMessageViewModel {
+  messageId: string
+  text: string
+  authorDevicePub: string
+  authorName: string
+  authorAvatar: string | null
+  createdAtMs: number
+  hlc: string
+}
+
+/** German relative-time label for a chat message (SPEC §8.8). */
+export function chatTimeAgoLabel(createdAtMs: number, nowMs: number): string {
+  const diffMs = nowMs - createdAtMs
+  if (diffMs < 1000) {
+    return 'soeben'
+  }
+  if (diffMs < 60_000) {
+    return `vor ${Math.floor(diffMs / 1000)} Sek.`
+  }
+  if (diffMs < 60_000 * 60) {
+    return `vor ${Math.floor(diffMs / 60_000)} Min.`
+  }
+  if (diffMs < 60_000 * 60 * 24) {
+    return `vor ${Math.floor(diffMs / (60_000 * 60))} Std.`
+  }
+  return `vor ${Math.floor(diffMs / (60_000 * 60 * 24))} Tagen`
+}
+
+/** All chat messages for a group, sorted by HLC (oldest first). */
+export function selectChatMessages(state: GroupState): ChatMessageViewModel[] {
+  const messages: ChatMessageViewModel[] = []
+
+  for (const [messageId, messageState] of Object.entries(state.chatMessages)) {
+    const { authorDevicePub, text, hlc, createdAtMs } = messageState
+    const { name: authorName, avatar: authorAvatar } = resolveAuthor(authorDevicePub, state)
+
+    messages.push({
+      messageId,
+      text,
+      authorDevicePub,
+      authorName,
+      authorAvatar,
+      createdAtMs,
+      hlc,
+    })
+  }
+
+  // Sort by HLC ascending (oldest first) for chronological display
+  messages.sort((left, right) => compareHlc(left.hlc, right.hlc) || left.messageId.localeCompare(right.messageId))
+  return messages
+}
+
+/** The HLC of the most recent chat message, or null if none exist. */
+export function selectLastChatMessageHlc(state: GroupState): string | null {
+  const messages = selectChatMessages(state)
+  return messages.length > 0 ? messages[messages.length - 1].hlc : null
+}
+
+/** The number of unread chat messages (messages newer than the last read HLC). */
+export function selectUnreadChatCount(state: GroupState, lastReadHlc: string): number {
+  const messages = selectChatMessages(state)
+  let count = 0
+  for (const msg of messages) {
+    if (compareHlc(msg.hlc, lastReadHlc) > 0) {
+      count += 1
+    }
+  }
+  return count
+}
+

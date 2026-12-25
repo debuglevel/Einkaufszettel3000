@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { createAppDatabase } from './db'
 import type { AppDatabase } from './db'
 import { createOpsRepository } from './opsRepository'
-import { LocalListStore } from './localListStore'
+import { LocalListStore, type MetaStore } from './localListStore'
 import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from './temporaryGroup'
 
@@ -14,7 +14,16 @@ async function createStore(): Promise<{ database: AppDatabase; store: LocalListS
   const database = createAppDatabase()
   const repository = createOpsRepository(database)
   const device = await loadOrCreateDeviceIdentity(database)
-  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, now: () => TEST_NOW })
+  const meta: MetaStore = {
+    get: async (key) => {
+      const entry = await database.meta.get(key)
+      return entry === undefined ? undefined : entry.value
+    },
+    put: async (key, value) => {
+      await database.meta.put({ key, value })
+    },
+  }
+  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, now: () => TEST_NOW, meta })
   await store.init()
   return { database, store }
 }
@@ -67,6 +76,76 @@ describe('LocalListStore', () => {
     const tiles = await freshStore.getTiles()
     expect(tiles.items.map((item) => item.name)).toEqual(['Brot'])
     await database2.delete()
+  })
+
+  it('stores chain preferences as "oft"/"selten" (SPEC §9)', async () => {
+    const { database, store } = await createStore()
+    expect(await store.getChainPreferences()).toEqual({})
+    await store.setChainPreference('REWE', false)
+    const prefs = await store.getChainPreferences()
+    expect(prefs['REWE']).toBe(false)
+    await database.delete()
+  })
+
+  it('chains with preferences default to "oft" and are extensible', async () => {
+    const { database, store } = await createStore()
+    await store.setChainPreference('dm', false)
+    const chains = await store.getChainsWithPreferences()
+    expect(chains.map((chain) => chain.id)).toEqual(['REWE', 'ALDI', 'Lidl', 'Kaufland', 'dm'])
+    expect(chains.find((chain) => chain.id === 'dm')?.oft).toBe(false)
+    expect(chains.find((chain) => chain.id === 'REWE')?.oft).toBe(true)
+    expect(chains.find((chain) => chain.id === 'dm')?.type).toBe('drugstore')
+    await database.delete()
+  })
+
+  it('selects a chain for store view and persists it', async () => {
+    const { database, store } = await createStore()
+    expect(await store.getSelectedChain()).toBeNull()
+    await store.selectChain('ALDI')
+    expect(await store.getSelectedChain()).toBe('ALDI')
+    await store.selectChain(null)
+    expect(await store.getSelectedChain()).toBeNull()
+    await database.delete()
+  })
+})
+
+describe('LocalListStore chat messages', () => {
+  it('sends a chat message, stores it in state and records it as pending', async () => {
+    const { database, store } = await createStore()
+    const messageId = await store.sendChatMessage('Hallo!')
+    const state = await store.loadState()
+    expect(state.chatMessages[messageId]?.text).toBe('Hallo!')
+    expect(await store.getPendingChatMessageIds()).toEqual([messageId])
+    await database.delete()
+  })
+
+  it('rejects empty and too long messages', async () => {
+    const { database, store } = await createStore()
+    await expect(store.sendChatMessage('   ')).rejects.toThrow()
+    await expect(store.sendChatMessage('a'.repeat(2001))).rejects.toThrow()
+    expect(await store.getPendingChatMessageIds()).toEqual([])
+    await database.delete()
+  })
+
+  it('marks a chat message as sent after confirmation', async () => {
+    const { database, store } = await createStore()
+    const messageId = await store.sendChatMessage('Hallo!')
+    expect(await store.getPendingChatMessageIds()).toEqual([messageId])
+    await store.confirmChatMessageSent(messageId)
+    expect(await store.getPendingChatMessageIds()).toEqual([])
+    await database.delete()
+  })
+
+  it('stores and retrieves the last read chat HLC', async () => {
+    const { database, store } = await createStore()
+    expect(await store.getChatLastReadHlc()).toBeNull()
+    const messageId = await store.sendChatMessage('Hallo!')
+    const state = await store.loadState()
+    const message = state.chatMessages[messageId]
+    expect(message).toBeDefined()
+    await store.setChatLastReadHlc(message!.hlc)
+    expect(await store.getChatLastReadHlc()).toBe(message!.hlc)
+    await database.delete()
   })
 })
 
