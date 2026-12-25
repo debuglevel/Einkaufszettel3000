@@ -2,6 +2,8 @@ import type { Event } from 'nostr-tools/pure'
 import { compareHlc } from './hlc'
 import { validateOp } from './ops'
 import type { OpRejectionReason } from './ops'
+import type { ControlState } from './control'
+import { canApplyOp } from './opPermissions'
 import type {
   AvailabilityStatus,
   DevicePublicKey,
@@ -109,8 +111,16 @@ export function emptyGroupState(): GroupState {
  *    arrival order is irrelevant.
  * 3. Application is "last writer wins per field" over that order; `done` and
  *    `deleted` are ordinary fields.
+ *
+ * When `controlState` is given, every op is also permission-checked against
+ * the control chain (SPEC §5.3); forbidden ops are rejected.
  */
-export function foldOps(events: Event[], expectedGroupId: string, nowMs: number): FoldResult {
+export function foldOps(
+  events: Event[],
+  expectedGroupId: string,
+  nowMs: number,
+  controlState: ControlState | null = null,
+): FoldResult {
   const state = emptyGroupState()
   const rejected: RejectedOp[] = []
   const quarantined: SignedOp[] = []
@@ -129,6 +139,10 @@ export function foldOps(events: Event[], expectedGroupId: string, nowMs: number)
       } else {
         rejected.push({ eventId: event.id, reason: validation.reason })
       }
+      continue
+    }
+    if (controlState !== null && !canApplyOp(controlState, event.pubkey, validation.body)) {
+      rejected.push({ eventId: event.id, reason: 'forbidden' })
       continue
     }
     valid.push({ event: validation.op, body: validation.body })
