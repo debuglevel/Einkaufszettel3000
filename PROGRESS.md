@@ -2,8 +2,8 @@
 
 ## Aktueller Stand (always keep up to date)
 
-- **Fertig:** Phases 0–15 implemented and pushed; branch `phase/15-live-chat` (Phase 15, Live chat transport wiring) built on `phase/14-chat`.
-- **Nächste Phase:** 16 — Technik view, logging review, backup export/import (SPEC §8.9, SPEC phase-table row 15).
+- **Fertig:** Phases 0–16 implemented and pushed; branch `phase/16-technik-view` (Phase 16, Technik view) built on `phase/15-live-chat`.
+- **Nächste Phase:** 17 — 
 - **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
 - **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
 
