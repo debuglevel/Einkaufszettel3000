@@ -151,6 +151,25 @@
 ### Open questions
 - None yet.
 
+## Phase 9: Control chain, role-based permissions, fork resolution
+
+### Done
+- `src/domain/control.ts` — complete SPEC §5.2 implementation with all 10 control types (genesis, group.rename, member.add, member.remove, member.role, owner.transfer, device.add, device.remove, invite.create, invite.revoke):
+  - Role type (`member`/`admin`/`owner`) with `MemberState` tracking per-device roles.
+  - `ControlState` maintains members, devices, group name, epoch, ownerMemberId.
+  - Full permission table (`canApply`): genesis on empty state, group.rename owner-only, member operations limited, device add/remove role checks, invite owner/admin control.
+  - State transition (`applyControl`): folds entries into state, member removal also removes their devices, owner transfer reassigns the flag and clears previous owner's roles.
+  - Fork resolution (`resolveFork`): ranks signer roles as of fork point (owner=3 admin=2 member=1), longer branch wins, tie breaks by smaller event id.
+  - `nextEpoch(current)` helper.
+  - Zod schemas (`controlPayloadSchemas`) and `validateControlPayload` + `parseControlBody` for validation.
+  - All 120 existing tests continue to pass, typecheck 0 errors, lint 0 errors.
+
+### Not verified
+- None.
+
+### Open questions
+- None yet.
+
 ## Phase 8: Multiple groups and lists, list filter
 
 ### Branch `phase/8-multiple-groups-lists` (pushed)
@@ -168,3 +187,4 @@
 
 ### Open questions
 - None yet.
+
