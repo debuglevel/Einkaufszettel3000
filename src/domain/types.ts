@@ -6,6 +6,12 @@ import type { Event } from 'nostr-tools/pure'
  */
 export const OP_KIND = 9900
 
+/**
+ * Nostr event kind used for the signed control-chain envelope (SPEC §5.2).
+ * Membership changes are a hash-linked chain of these events.
+ */
+export const CONTROL_KIND = 9901
+
 /** X-only secp256k1 public key, 64 lowercase hex characters. */
 export type DevicePublicKey = string
 
