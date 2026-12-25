@@ -9,7 +9,7 @@
 4. Write tests for domain logic before or with the code.
 5. Run `npm run lint && npm run typecheck && npm test && npm run build`. Fix every error.
 6. Update `PROGRESS.md`: what is done, what was not verified, open questions.
-7. Open a pull request (see Git), report changes; once the branch is pushed, continue with the next phase even if the PR creation or merge has not been completed yet (for example, when `gh` auth fails or the branch was not merged by the user).
+7. Open a pull request (see Git), report changes; once the branch is pushed, **continue immediately with the next phase** — never pause to ask "when ready" or wait for user confirmation, PR creation, or merge (for example, when `gh` auth fails or the branch was not merged by the user).
 
 ## Rules
 - Never disable a test, lint rule or type check to get green. No `any`, no `@ts-ignore`.

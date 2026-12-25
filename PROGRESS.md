@@ -150,3 +150,21 @@
 
 ### Open questions
 - None yet.
+
+## Phase 8: Multiple groups and lists, list filter
+
+### Branch `phase/8-multiple-groups-lists` (pushed)
+
+### Done
+- `src/domain/listFilter.ts` (+ test, 9 tests): `visibleListIds`, `toggleListId`, parse/serialize.
+- `src/data/localListStore.ts`: `addItem` takes optional `listId` (default `default-list`).
+- `src/lib/settings.ts`: `loadListFilter`/`saveListFilter` with channel-prefixed key.
+- `src/features/lists/LocalListView`: list selection state, persisted filter via `Alle`/`Keine`/per-list toggles, "Listen" overlay with per-list checkboxes, new-list creation input, target-list select for new items (last used persisted via `targetListKey`).
+- `LocalListStore.createList` / `useLocalList.createList` (ids `list-1`, `list-2`, …).
+- Phase 7 helpers (tap behaviour, long press, item menu/detail) remain intact.
+
+### Not verified
+- Real phone, previews, multiple devices.
+
+### Open questions
+- None yet.
