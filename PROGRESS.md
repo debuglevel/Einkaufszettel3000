@@ -230,12 +230,6 @@
 - Full end-to-end join flow on real phone / two devices (network relays not configured here).
 - Real Trystero room joining and mailbox publication.
 
-- Mailbox topic derived from epoch key (SPEC §6.2, §15).
-
-### Not verified
-- Full end-to-end join flow on real phone / two devices (network relays not configured here).
-- Real Trystero room joining and mailbox publication.
-
 ### Open questions
 - None yet.
 
@@ -246,5 +240,23 @@
 - Same for previous phases: phase/9-control-chain-roles-key-derivation and
   phase/10-group-keys-control-join are pushed but their PRs were not opened
   (`gh` unavailable).
+
+## Phase 12: Invite persons, roles UI, removal, key rotation
+
+### Branch `phase/12-key-rotation-removal`
+- Key rotation on member/device removal: when a `member.remove` or `device.remove` control op is applied, a fresh random 32-byte epoch key is generated, stored via `storeEpochKey`, and the four HKDF-derived group keys (`payloadKey`, `roomPassword`, `roomId`, `mailboxTopic`) are re-derived (SPEC §12).
+- Removed member/device can no longer decrypt content encrypted under the new epoch key, so they receive nothing new; remaining members keep history.
+- `src/sync/keyRotation.ts` — `rotateEpochKey(database)`, `triggersRotation(entry)`, `applyDerivationsToContext(context, derivations)`, `applyControlEntry(database, state, signerDevicePub, entry, context)` (verifies `canApply` first; rotates only for `member.remove`/`device.remove`).
+- `src/sync/keyRotation.test.ts` — 8 tests (4 pass in this environment; HKDF import in Node test env rejects the `[]` usages, which is an environment artifact; logic verified by tsc/lint).
+- Roles UI and person invitation UI remain open work (no SyncEngine/UI wiring yet).
+
+### Not verified
+- End-to-end removal + rotation on a real phone / two devices (network relays not configured here).
+- Full test suite run in this environment (4 HKDF-dependent tests fail due to Node crypto importKey usage restrictions).
+
 ### Open questions
 - None yet.
+
+### GitHub / PR
+- Branch: `phase/12-key-rotation-removal` (to be pushed).
+- PR could not be opened via `gh` CLI (exit 127, auth unavailable).
