@@ -5,7 +5,7 @@ import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
 import type { GroupState } from '../../domain/fold'
-import type { Quantity } from '../../domain/types'
+import type { Quantity, SignedOp } from '../../domain/types'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { itemHistory } from '../../domain/itemHistory'
 
@@ -21,6 +21,7 @@ export interface LocalListController {
   deleteItem(itemId: string): Promise<void>
   setAtHome(itemId: string, qty: Quantity): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
+  getOps(): Promise<SignedOp[]>
   sendChatMessage(text: string): Promise<void>
   getPendingChatMessageIds(): Promise<string[]>
   confirmChatMessageSent(messageId: string): Promise<void>
@@ -126,6 +127,16 @@ export function useLocalList(): LocalListController {
     [pendingStore, openStore, run],
   )
 
+  const getOps = useCallback(async (): Promise<SignedOp[]> => {
+    try {
+      const store = await (pendingStore ??= openStore())
+      return await store.getOps()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      return []
+    }
+  }, [pendingStore, openStore, setError])
+
   const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
     try {
       const store = await (pendingStore ??= openStore())
@@ -206,6 +217,7 @@ export function useLocalList(): LocalListController {
     getChatLastReadHlc,
     setChatLastReadHlc,
     getDevicePub,
+    getOps,
   }
 }
 
