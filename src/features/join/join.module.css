@@ -1,0 +1,99 @@
+.joinSection {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 3);
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.joinTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--color-text);
+}
+
+.joinHint {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.joinError {
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 500;
+}
+
+.joinField {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 1);
+  text-align: left;
+}
+
+.joinLabel {
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.joinInput {
+  padding: calc(var(--spacing-unit) * 2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1rem;
+}
+
+.joinSubmit {
+  padding: calc(var(--spacing-unit) * 2);
+  border: none;
+  border-radius: var(--radius);
+  background-color: var(--color-primary, #2563eb);
+  color: #ffffff;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.joinSubmit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.joinCode {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: var(--color-text);
+}
+
+.joinPending {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 2);
+  padding: calc(var(--spacing-unit) * 3);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.joinSuccess {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--spacing-unit) * 2);
+  padding: calc(var(--spacing-unit) * 3);
+  border-radius: var(--radius);
+  background-color: #dcfce7;
+  border: 1px solid #16a34a;
+  color: #14532d;
+}
+
+.joinFinish {
+  padding: calc(var(--spacing-unit) * 2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1rem;
+  cursor: pointer;
+}

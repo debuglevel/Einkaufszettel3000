@@ -16,3 +16,18 @@ declare module '*.css' {
   export default classes
 }
 
+/*
+ * The `qrcode` package (SPEC §2) ships without its own type definitions and
+ * `@types/qrcode` is not a dependency; declare the small API surface used by
+ * the invite UI.
+ */
+declare module 'qrcode' {
+  export interface QrCodeRenderOptions {
+    margin?: number
+    width?: number
+    color?: { dark?: string; light?: string }
+    errorCorrectionLevel?: 'L' | 'M' | 'Q' | 'H'
+  }
+  export function toDataURL(text: string, options?: QrCodeRenderOptions): Promise<string>
+}
+

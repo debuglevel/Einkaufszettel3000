@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { createAppDatabase } from '../../data/db'
+import { getAppDatabase } from '../../data/appDatabase'
 import { createOpsRepository } from '../../data/opsRepository'
 import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
@@ -44,7 +44,7 @@ export interface LocalListController {
 let pendingStore: Promise<LocalListStore> | null = null
 
 async function openStore(): Promise<LocalListStore> {
-  const database = createAppDatabase()
+  const database = getAppDatabase()
   const repository = createOpsRepository(database)
   const device = await loadOrCreateDeviceIdentity(database)
   const meta: MetaStore = {

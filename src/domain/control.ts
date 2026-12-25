@@ -71,19 +71,18 @@ export interface ControlEntry {
 }
 
 const hexPublicKey = z.string().regex(/^[0-9a-f]{64}$/, 'must be a 64-char hex')
-
 /** Zod payload schema per control type, used by validateControlPayload. */
 const controlPayloadSchemas: Record<ControlType, z.ZodType> = {
-  genesis: z.object({ ownerMemberId: z.string().min(1), ownerDevicePub: hexPublicKey, groupName: z.string().optional() }),
-  'group.rename': z.object({ name: z.string().min(1) }),
-  'member.add': z.object({ memberId: z.string().min(1), name: z.string().optional() }),
-  'member.remove': z.object({ targetMemberId: z.string().min(1) }),
-  'member.role': z.object({ targetMemberId: z.string().min(1), role: z.enum(['member', 'admin', 'owner']) }),
-  'owner.transfer': z.object({ newOwnerMemberId: z.string().min(1) }),
-  'device.add': z.object({ memberId: z.string().min(1), devicePub: hexPublicKey, name: z.string().optional() }),
-  'device.remove': z.object({ targetDevicePub: hexPublicKey }),
-  'invite.create': z.object({ inviteId: z.string().min(1), kind: z.enum(['person', 'device']), memberId: z.string().optional(), expiresAt: z.number().int().positive(), maxUses: z.number().int().positive().optional() }),
-  'invite.revoke': z.object({ inviteId: z.string().min(1) }),
+  genesis: z.object({ type: z.literal('genesis'), ownerMemberId: z.string().min(1), ownerDevicePub: hexPublicKey, groupName: z.string().optional() }),
+  'group.rename': z.object({ type: z.literal('group.rename'), name: z.string().min(1) }),
+  'member.add': z.object({ type: z.literal('member.add'), memberId: z.string().min(1), name: z.string().optional() }),
+  'member.remove': z.object({ type: z.literal('member.remove'), targetMemberId: z.string().min(1) }),
+  'member.role': z.object({ type: z.literal('member.role'), targetMemberId: z.string().min(1), role: z.enum(['member', 'admin', 'owner']) }),
+  'owner.transfer': z.object({ type: z.literal('owner.transfer'), newOwnerMemberId: z.string().min(1) }),
+  'device.add': z.object({ type: z.literal('device.add'), memberId: z.string().min(1), devicePub: hexPublicKey, name: z.string().optional() }),
+  'device.remove': z.object({ type: z.literal('device.remove'), targetDevicePub: hexPublicKey }),
+  'invite.create': z.object({ type: z.literal('invite.create'), inviteId: z.string().min(1), kind: z.enum(['person', 'device']), memberId: z.string().optional(), expiresAt: z.number().int().positive(), maxUses: z.number().int().positive().optional() }),
+  'invite.revoke': z.object({ type: z.literal('invite.revoke'), inviteId: z.string().min(1) }),
 }
 
 export function targetExists(state: ControlState, memberId: string): boolean {
@@ -94,10 +93,10 @@ export function deviceExists(state: ControlState, devicePub: string): boolean {
   return Object.prototype.hasOwnProperty.call(state.devices, devicePub)
 }
 
-/** Parse JSON into a validated ControlBody. */
+/** Parse JSON into a validated ControlBody. `genesis` uses `groupId: ''` (SPEC §5.2). */
 export function parseControlBody(content: unknown): ControlBody | null {
   const json: unknown = JSON.parse(content as string)
-  const base = z.object({ groupId: z.string().min(1), prevId: z.string().nullable(), epoch: z.number().int().min(0), type: z.string() }).safeParse(json)
+  const base = z.object({ groupId: z.string(), prevId: z.string().nullable(), epoch: z.number().int().min(0), type: z.string() }).safeParse(json)
   if (!base.success) return null
   const rawType = base.data.type as ControlType
   if (!controlTypes.includes(rawType)) return null
@@ -167,7 +166,12 @@ export function canApply(state: ControlState, signerDevicePub: string, entry: Co
       const targetDevice = state.devices[payload.targetDevicePub]
       return isOwner || isAdmin || (targetDevice !== undefined && targetDevice.memberId === signerMember.memberId)
     }
-    case 'invite.create':
+    case 'invite.create': {
+      // Inviting persons is reserved for owner/admin (SPEC §5.3); adding
+      // another device for one's own member is open to every member (SPEC §7).
+      if (payload.kind === 'person') return isOwner || isAdmin
+      return isOwner || isAdmin || payload.memberId === signerMember.memberId
+    }
     case 'invite.revoke':
       return isOwner || isAdmin
     default:
