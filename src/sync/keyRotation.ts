@@ -19,7 +19,7 @@ import {
 } from '../crypto/groupKeys'
 import type { GroupKeyDerivations } from '../crypto/groupKeys'
 import type { ControlBody, ControlState } from '../domain/control'
-import { applyControl, canApply, nextEpoch } from '../domain/control'
+import { applyControl, canApply } from '../domain/control'
 import type { GroupContext } from '../sync/types'
 
 export interface KeyRotationResult {
@@ -83,5 +83,5 @@ export async function applyControlEntry(
   }
   const rotation = await rotateEpochKey(database)
   const nextContext = applyDerivationsToContext(context, rotation.derivations)
-  return { state: { ...nextState, epoch: nextEpoch(nextState.epoch) }, context: nextContext }
+  return { state: nextState, context: nextContext }
 }
