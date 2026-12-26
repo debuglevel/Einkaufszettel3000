@@ -123,13 +123,6 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 ## Design overhaul
 - [x] The current design is lame — investigate how to make it look better. Candidate: Tailwind CSS (or a similar utility framework) with a reasonable default design.
 
-## Navigation shell: replace bottom bar with a sidepanel
-
-- [ ] Replace the current bottom navigation buttons (Liste / Chat / Gruppe / Mehr, built in Phase 14 per SPEC §8.1) with a modern sidepanel navigation.
-- [ ] Resolve the mobile-first tension first (SPEC §12: 360 px width, one-handed use, primary actions near the bottom): propose an adaptive pattern — e.g. permanent sidepanel on wide screens, collapsible drawer (hamburger) on phones — instead of a desktop-style always-open panel on mobile. Show the proposal before implementing.
-- [ ] Keep all current destinations reachable: Liste, Chat, Gruppe, Mehr (settings, stores, import, Technik); unread-chat badge must move with the entry; active item must be visually marked; keyboard/screen-reader accessible (SPEC §8.4 long-press alternative precedent).
-- [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
-- [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
 
 ## Technik view: connected peer count
 
@@ -151,3 +144,11 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 - [ ] Investigate why the preview listing at `<site>/preview/` shows nothing. What exists today: `.github/workflows/deploy.yml` builds `main` to the site root, then for every `refs/remotes/origin/phase/*` branch builds a worktree (`npm ci && npm test && VITE_CHANNEL=<name> npm run build`) into `/preview/<name>/` and finally writes `preview/index.html` containing one `<li>` link per successfully built branch. `.github/workflows/preview.yml` only triggers `gh workflow run deploy.yml --ref main` on pushes to `phase/**`.
 - [ ] Candidate causes to check, in order: (1) Did "Deploy to GitHub Pages" ever run successfully, and is Pages source set to "GitHub Actions"? (2) Did a "Refresh previews" run appear after each phase push, and did its `gh workflow run` step succeed? (3) The per-branch build runs the full test suite — a branch whose tests fail is skipped with only a `::warning::`, so red branches never appear in the list; check the run's step summary for `- FAILED <branch>` lines. (4) If the deploy ran before phase branches existed and no later deploy succeeded, `index.html` is stale/empty. (5) Deleted branches: on `delete` events the `if` in preview.yml can skip, leaving stale entries.
 - [ ] Deliverable: findings (which of the above is the actual cause, with run URLs/log excerpts), then a fix proposal — e.g. skip or trim the per-branch test run so previews build even when tests are red, surface failed branches on the listing, add a manual "Refresh previews" dispatch instruction to the README — and, after approval, the fix itself (`.github/workflows` changes need explicit user approval per AGENTS.md).
+
+## Navigation shell: replace bottom bar with a sidepanel
+
+- [ ] Replace the current bottom navigation buttons (Liste / Chat / Gruppe / Mehr, built in Phase 14 per SPEC §8.1) with a modern sidepanel navigation.
+- [ ] Resolve the mobile-first tension first (SPEC §12: 360 px width, one-handed use, primary actions near the bottom): propose an adaptive pattern — e.g. permanent sidepanel on wide screens, collapsible drawer (hamburger) on phones — instead of a desktop-style always-open panel on mobile. Show the proposal before implementing.
+- [ ] Keep all current destinations reachable: Liste, Chat, Gruppe, Mehr (settings, stores, import, Technik); unread-chat badge must move with the entry; active item must be visually marked; keyboard/screen-reader accessible (SPEC §8.4 long-press alternative precedent).
+- [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
+- [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
