@@ -6,7 +6,7 @@
  * broadcast immediately. The room password is derived from the pairing secret,
  * so only paired devices can connect.
  */
-import { joinRoom } from 'trystero'
+import { clearUserIdentity, getRelaySockets, joinRoom } from 'trystero'
 import { z } from 'zod'
 import { validateOp } from '../domain/ops'
 import type { SignedOp } from '../domain/types'
@@ -29,13 +29,42 @@ const wireOpSchema = z.object({
 type WireOp = { id: string; pubkey: string; created_at: number; kind: number; tags: string[][]; content: string; sig: string }
 const vectorSchema = z.record(z.string(), z.number().int().nonnegative())
 
+export type RelaySocketState = 'connecting' | 'open' | 'closing' | 'closed'
+
+export interface RelayState {
+  url: string
+  state: RelaySocketState
+}
+
 export interface LiveSyncStatus {
   peers: number
+  /** Time of the last real data exchange (ops sent or received), null = none yet. */
   lastSyncAt: number | null
   error: string | null
   /** 'lokales Netz' | 'direkt' | 'TURN-Relay', null while unknown. */
   path: string | null
+  /** Signalling relays of the Trystero room with their socket state (SPEC §8.9). */
+  relayStates: RelayState[]
 }
+
+const RELAY_READY_STATE: Record<number, RelaySocketState> = {
+  0: 'connecting',
+  1: 'open',
+  2: 'closing',
+  3: 'closed',
+}
+
+/** Maps the `getRelaySockets()` result of Trystero to plain status entries. */
+export function collectRelayStates(sockets: Record<string, WebSocket>): RelayState[] {
+  return Object.entries(sockets).map(([url, socket]) => ({
+    url,
+    state: RELAY_READY_STATE[socket.readyState] ?? 'closed',
+  }))
+}
+
+const RELAY_POLL_INTERVAL_MS = 2000
+const RECONNECT_DELAY_MS = 500
+const MAX_CONNECT_RETRIES = 3
 
 export interface TurnConfig { url: string; user: string; password: string }
 
@@ -52,6 +81,8 @@ export interface LiveSyncOptions {
   /** Own ops that were handed to at least one peer. */
   onDelivered?: (ops: SignedOp[]) => void
   join?: typeof joinRoom
+  /** Trystero signalling sockets; overridable for tests. */
+  relaySockets?: () => Record<string, WebSocket>
 }
 
 export interface LiveSync {
@@ -71,11 +102,15 @@ const toWire = (op: SignedOp): WireOp => ({
 export function createLiveSync(options: LiveSyncOptions): LiveSync {
   const join = options.join ?? joinRoom
   const broadcast = new Set<string>()
-  const status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null }
+  const status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [] }
   let room: ReturnType<typeof joinRoom> | null = null
   let sendOps: (ops: WireOp[], target?: string) => Promise<void> = async () => {}
   let sendVector: (target?: string) => Promise<void> = async () => {}
   let queue: Promise<void> = Promise.resolve()
+  let relayTimer: ReturnType<typeof setInterval> | null = null
+  let reconnectRetries = 0
+
+  const readRelaySockets = options.relaySockets ?? getRelaySockets
 
   const report = (): void => options.onStatus({ ...status })
   const peerIds = (): string[] => Object.keys(room?.getPeers() ?? {})
@@ -85,11 +120,39 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
     report()
   }
 
+  /** Reads the Trystero signalling sockets so the Technik view can show them (SPEC §8.9). */
+  function refreshRelayStates(): void {
+    let next: RelayState[] = []
+    try {
+      next = collectRelayStates(readRelaySockets())
+    } catch {
+      next = []
+    }
+    if (JSON.stringify(next) === JSON.stringify(status.relayStates)) return
+    status.relayStates = next
+    report()
+  }
+
+  function startRelayPolling(): void {
+    if (relayTimer !== null) clearInterval(relayTimer)
+    refreshRelayStates()
+    relayTimer = setInterval(refreshRelayStates, RELAY_POLL_INTERVAL_MS)
+  }
+
+  function stopRelayPolling(): void {
+    if (relayTimer !== null) clearInterval(relayTimer)
+    relayTimer = null
+  }
+
   async function sendInChunks(ops: SignedOp[], target?: string): Promise<void> {
     for (let start = 0; start < ops.length; start += CHUNK_SIZE) {
       await sendOps(ops.slice(start, start + CHUNK_SIZE).map(toWire), target)
     }
-    if (ops.length > 0) options.onDelivered?.(ops.filter((op) => op.pubkey === options.devicePub))
+    if (ops.length > 0) {
+      status.lastSyncAt = Date.now()
+      report()
+      options.onDelivered?.(ops.filter((op) => op.pubkey === options.devicePub))
+    }
   }
 
   async function ingest(data: unknown): Promise<void> {
@@ -103,8 +166,11 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
       return result.ok || result.reason === 'too-far-in-future'
     })
     fresh.forEach((op) => broadcast.add(op.id))
-    if (fresh.length > 0) await options.repository.bulkPutOps(fresh)
-    status.lastSyncAt = Date.now()
+    if (fresh.length > 0) {
+      await options.repository.bulkPutOps(fresh)
+      // Only a real data exchange counts as a sync (SPEC §8.9 "last sync time").
+      status.lastSyncAt = Date.now()
+    }
     log.info(`sync: ${fresh.length} new ops received`)
     report()
   }
@@ -149,6 +215,7 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
     })
     room.onPeerJoin(({ peerId }) => {
       log.info('peer connected')
+      reconnectRetries = 0
       status.peers = peerIds().length
       status.error = null
       report()
@@ -161,10 +228,21 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
       report()
     })
     room.onError((error) => {
+      if (error.code === 'peer-connect-failed' && reconnectRetries < MAX_CONNECT_RETRIES) {
+        // A fresh announcement after a reconnect can race with the peer's old
+        // room state; joining again with a fresh session usually fixes it.
+        reconnectRetries += 1
+        log.warn('peer connection failed, joining again')
+        status.error = null
+        report()
+        void reconnect()
+        return
+      }
       fail(error.code === 'peer-connect-failed'
         ? 'Direkte Verbindung fehlgeschlagen (TURN-Server prüfen)'
         : `${error.code}: ${error.message}`)
     })
+    startRelayPolling()
   }
 
   /** Room changes run one after another so leave() and join() never overlap. */
@@ -174,14 +252,23 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
   }
 
   async function leave(): Promise<void> {
+    stopRelayPolling()
     await room?.leave()
     room = null
     status.peers = 0
     status.path = null
+    status.relayStates = []
   }
 
   const reconnect = (): Promise<void> => enqueue(async () => {
     await leave()
+    // A fresh Trystero user identity makes the rejoin deterministic: peers see
+    // a new peer instead of mixing their old session state into the new
+    // handshake (the app identifies devices by op signatures, not peer ids).
+    await clearUserIdentity(options.appId).catch(() => undefined)
+    // Let the old room's signalling teardown (leave flush, relay batcher
+    // removal) settle before joining again.
+    await new Promise((resolve) => { setTimeout(resolve, RECONNECT_DELAY_MS) })
     status.error = null
     connect()
     report()

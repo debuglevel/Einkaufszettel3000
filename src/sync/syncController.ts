@@ -18,13 +18,18 @@ const PENDING_CHAT_KEY = 'chat-pending-message-ids'
 
 let sync: LiveSync | null = null
 let starting: Promise<void> | null = null
-let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null }
+let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [] }
 const listeners = new Set<(status: LiveSyncStatus) => void>()
 
 export function subscribeSyncStatus(listener: (status: LiveSyncStatus) => void): () => void {
   listeners.add(listener)
   listener(status)
   return () => { listeners.delete(listener) }
+}
+
+/** Current sync status snapshot for views that render it on demand (SPEC §8.9). */
+export function getSyncStatus(): LiveSyncStatus {
+  return status
 }
 
 function setStatus(next: LiveSyncStatus): void {
@@ -127,3 +132,6 @@ export async function restartSync(): Promise<void> {
 }
 
 export const reconnectSync = async (): Promise<void> => { await sync?.reconnect() }
+
+/** Version vector exchange with all connected peers ("Jetzt synchronisieren", SPEC §8.9). */
+export const syncNow = async (): Promise<void> => { await sync?.refresh() }
