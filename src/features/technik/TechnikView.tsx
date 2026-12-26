@@ -36,10 +36,21 @@ export function persistStateLabel(persisted: boolean | null): string {
   return persisted ? 'ja' : 'nein'
 }
 
+/** Shortened device public key for display (never a secret, SPEC §8.9). */
+export function shortDeviceKey(devicePub: string | null): string {
+  return devicePub === null ? 'unbekannt' : devicePub.slice(0, 8) + '…'
+}
+
+export function peerLabel(devicePub: string | null, deviceName: string | null): string {
+  if (devicePub === null) return 'Unbekanntes Gerät'
+  return deviceName ?? shortDeviceKey(devicePub)
+}
+
 export interface DiagnosticsInput {
   appVersion: string
   commitHash: string
   devicePublicKey: string | null
+  deviceNames: Record<string, string>
   group: string
   epoch: string
   status: LiveSyncStatus
@@ -52,6 +63,11 @@ export interface DiagnosticsInput {
 
 /** Diagnostic report for the clipboard; contains no secrets (SPEC §8.9). */
 export function buildDiagnostics(input: DiagnosticsInput): string {
+  const connectedDevices = [
+    `Dieses Gerät: ${shortDeviceKey(input.devicePublicKey)}`,
+    ...input.status.peerDevices.map((peer) =>
+      `Verbunden: ${peerLabel(peer.devicePub, peer.devicePub === null ? null : input.deviceNames[peer.devicePub] ?? null)}`),
+  ]
   const lines = [
     'Einkaufszettel3000 Diagnose',
     `App-Version: ${input.appVersion}`,
@@ -59,7 +75,8 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     `Geräteschlüssel: ${input.devicePublicKey ?? 'unbekannt'}`,
     `Gruppe: ${input.group}`,
     `Epoche: ${input.epoch}`,
-    `Verbundene Geräte: ${input.status.peers}`,
+    `Verbundene Geräte: ${input.status.peers + 1} (inkl. dieses Geräts)`,
+    ...connectedDevices,
     `Verbindungsweg: ${input.status.path ?? 'unbekannt'}`,
     `Relais: ${input.status.relayStates.length === 0
       ? 'keine'
@@ -127,6 +144,7 @@ export default function TechnikView(): ReactElement {
       appVersion: __APP_VERSION__,
       commitHash: __COMMIT_HASH__,
       devicePublicKey: devicePub,
+      deviceNames: controller.state?.deviceNames ?? {},
       group: 'temporär (Standardgruppe)',
       epoch: '–',
       status,
@@ -142,15 +160,25 @@ export default function TechnikView(): ReactElement {
     } catch {
       setDiagnosticsMessage('Kopieren nicht möglich.')
     }
-  }, [devicePub, status, opsCount, dbRows, pendingOps, usageBytes, persisted])
+  }, [devicePub, controller, status, opsCount, dbRows, pendingOps, usageBytes, persisted])
 
   return (
     <section className={styles.technikSection}>
       <h2 className={styles.technikTitle}>Technik</h2>
       <dl className={styles.technikList}>
         <div>
-          <dt>Verbundene Geräte</dt>
-          <dd data-testid="peer-count">{status.peers}</dd>
+          <dt>Verbundene Geräte (inkl. dieses Geräts)</dt>
+          <dd>
+            <span data-testid="peer-count">{status.peers + 1}</span>
+            <span className={styles.peerList} data-testid="peer-list">
+              <span className={styles.peerRow}>Dieses Gerät ({shortDeviceKey(devicePub)})</span>
+              {status.peerDevices.map((peer) => (
+                <span key={peer.peerId} className={styles.peerRow}>
+                  {peerLabel(peer.devicePub, peer.devicePub === null ? null : controller.state?.deviceNames[peer.devicePub] ?? null)}
+                </span>
+              ))}
+            </span>
+          </dd>
         </div>
         <div>
           <dt>Verbindungsweg</dt>
@@ -174,7 +202,7 @@ export default function TechnikView(): ReactElement {
         </div>
         <div>
           <dt>Geräteschlüssel</dt>
-          <dd>{devicePub !== null ? devicePub.slice(0, 8) + '…' : 'unbekannt'}</dd>
+          <dd data-testid="device-key">{shortDeviceKey(devicePub)}</dd>
         </div>
         <div>
           <dt>Gruppe</dt>

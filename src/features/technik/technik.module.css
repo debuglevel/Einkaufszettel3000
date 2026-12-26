@@ -42,7 +42,17 @@
   flex: 1;
 }
 
+.peerRow {
+  display: block;
+  word-break: break-all;
+}
+
 .relayRow {
   display: block;
   word-break: break-all;
+}
+
+.peerList {
+  display: block;
+  margin-top: calc(var(--spacing-unit) * 1);
 }
