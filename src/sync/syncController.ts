@@ -18,7 +18,7 @@ const PENDING_CHAT_KEY = 'chat-pending-message-ids'
 
 let sync: LiveSync | null = null
 let starting: Promise<void> | null = null
-let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [] }
+let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [], peerDevices: [] }
 const listeners = new Set<(status: LiveSyncStatus) => void>()
 
 export function subscribeSyncStatus(listener: (status: LiveSyncStatus) => void): () => void {

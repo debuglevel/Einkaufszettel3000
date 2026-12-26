@@ -29,11 +29,24 @@ const wireOpSchema = z.object({
 type WireOp = { id: string; pubkey: string; created_at: number; kind: number; tags: string[][]; content: string; sig: string }
 const vectorSchema = z.record(z.string(), z.number().int().nonnegative())
 
+/**
+ * Interim peer identity announcement (SPEC §6.1 names this message `hello`).
+ * It is display-only for now; Task 2 replaces it with the signed
+ * `hello {roomId, peerId, devicePub, controlHead}` and drops unauthorised peers.
+ */
+const helloSchema = z.object({ devicePub: z.string().regex(/^[0-9a-f]{64}$/) })
+
 export type RelaySocketState = 'connecting' | 'open' | 'closing' | 'closed'
 
 export interface RelayState {
   url: string
   state: RelaySocketState
+}
+
+export interface PeerDevice {
+  peerId: string
+  /** Device public key announced via the `hello` action; null until received. */
+  devicePub: string | null
 }
 
 export interface LiveSyncStatus {
@@ -45,6 +58,8 @@ export interface LiveSyncStatus {
   path: string | null
   /** Signalling relays of the Trystero room with their socket state (SPEC §8.9). */
   relayStates: RelayState[]
+  /** Connected room peers with the device key announced via `hello` (SPEC §8.9). */
+  peerDevices: PeerDevice[]
 }
 
 const RELAY_READY_STATE: Record<number, RelaySocketState> = {
@@ -102,21 +117,33 @@ const toWire = (op: SignedOp): WireOp => ({
 export function createLiveSync(options: LiveSyncOptions): LiveSync {
   const join = options.join ?? joinRoom
   const broadcast = new Set<string>()
-  const status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [] }
+  const status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [], peerDevices: [] }
   let room: ReturnType<typeof joinRoom> | null = null
   let sendOps: (ops: WireOp[], target?: string) => Promise<void> = async () => {}
   let sendVector: (target?: string) => Promise<void> = async () => {}
+  let sendHello: (target: string) => Promise<void> = async () => {}
   let queue: Promise<void> = Promise.resolve()
   let relayTimer: ReturnType<typeof setInterval> | null = null
   let reconnectRetries = 0
+  /** Announced device keys by Trystero peer id (SPEC §8.9 peer list). */
+  const peerIdentities = new Map<string, string>()
 
   const readRelaySockets = options.relaySockets ?? getRelaySockets
 
   const report = (): void => options.onStatus({ ...status })
-  const peerIds = (): string[] => Object.keys(room?.getPeers() ?? {})
+  const peerIds = (): string[] => Object.keys(room?.getPeers() ?? {}).sort()
   const fail = (cause: unknown): void => {
     status.error = cause instanceof Error ? cause.message : String(cause)
     log.warn(status.error)
+    report()
+  }
+
+  /** Rebuilds the status peer list from the current room peers and announced identities. */
+  function rebuildPeerDevices(): void {
+    const entries = peerIds().map((peerId) => ({ peerId, devicePub: peerIdentities.get(peerId) ?? null }))
+    const next = JSON.stringify(entries)
+    if (next === JSON.stringify(status.peerDevices)) return
+    status.peerDevices = entries
     report()
   }
 
@@ -200,10 +227,14 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
 
     const opsAction = room.makeAction<WireOp[]>('ops')
     const vectorAction = room.makeAction<Record<string, number>>('vv')
+    const helloAction = room.makeAction<{ devicePub: string }>('hello')
     sendOps = (ops, target) => opsAction.send(ops, target ? { target } : undefined)
     sendVector = async (target) => {
       const vector = versionVectorFromOps(await options.repository.getAllOps())
       await vectorAction.send(vector, target ? { target } : undefined)
+    }
+    sendHello = async (target) => {
+      await helloAction.send({ devicePub: options.devicePub }, { target })
     }
     opsAction.onMessage((data) => { ingest(data).catch(fail) })
     vectorAction.onMessage((data, { peerId }) => {
@@ -213,19 +244,28 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
         .then((ops) => sendInChunks(missingOps(ops, vector.data), peerId))
         .catch(fail)
     })
+    helloAction.onMessage((data, { peerId }) => {
+      const hello = helloSchema.safeParse(data)
+      if (!hello.success) return
+      peerIdentities.set(peerId, hello.data.devicePub)
+      rebuildPeerDevices()
+    })
     room.onPeerJoin(({ peerId }) => {
       log.info('peer connected')
       reconnectRetries = 0
       status.peers = peerIds().length
       status.error = null
       report()
+      rebuildPeerDevices()
+      sendHello(peerId).catch(fail)
       sendVector(peerId).then(() => updatePath(peerId)).catch(fail)
     })
-    room.onPeerLeave(() => {
+    room.onPeerLeave(({ peerId }) => {
       log.info('connection lost')
+      peerIdentities.delete(peerId)
       status.peers = peerIds().length
       if (status.peers === 0) status.path = null
-      report()
+      rebuildPeerDevices()
     })
     room.onError((error) => {
       if (error.code === 'peer-connect-failed' && reconnectRetries < MAX_CONNECT_RETRIES) {
@@ -255,9 +295,11 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
     stopRelayPolling()
     await room?.leave()
     room = null
+    peerIdentities.clear()
     status.peers = 0
     status.path = null
     status.relayStates = []
+    status.peerDevices = []
   }
 
   const reconnect = (): Promise<void> => enqueue(async () => {
