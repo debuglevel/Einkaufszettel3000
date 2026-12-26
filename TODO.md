@@ -153,27 +153,6 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 - [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
 - [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
 
-## Various
-[ ] "Warte auf Bestätigung
-Bestätigungscode
-C7FF
-Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen."
-That is weird. It should be something like "Jemand aus der Gruppe muss dich unter "Gruppe" bestätigen. Zeige ihm folgenden Code, damit er weiß dass wirklich du es bist: C3ff"
-
-[ ] instead of
-"Ein weiteres Gerät (links) möchte beitreten Bestätigungscode C7FF" should be
-Ein Gerät namens "links" möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: C7FF. Wenn nicht, handelt es sich um jemand anderen!
-[ ] "Du bist der Gruppe beigetreten. Gruppe: Einkaufsgruppe" should be "Du bist der Gruppe "Einkaufsgruppe" beigetreten.".
-[ ] Sub-Headings like "Beitrittsgesuche" should not be in CSS uppercase but just normal.
-[ ] "Mich mit einem weiteren Gerät hinzufügen" should be "ein weiteres Gerät von mir hinzufügen".
-[ ] "Teilen" should be "Einladungen".
-[ ] In "Mitglieder" the current device should be marked as "abcd (dieses Gerät)".
-[ ] "Beitritt bestätigt." should be placed in "Beitrittsgesuche".
-[ ] A reload should stay ob the same tab.
-[ ] If "Geräteschlüssel" is an ID (and not some key), it should be called "Geräte-ID".
-[ ] "Relais" should be "Relays".
-[ ] The Relays should also be aligned to the right.
-[ ] Above "App-Version" add a slightly bigger separator.
 
 ## UI text and layout fixes (user feedback)
 
