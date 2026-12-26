@@ -40,7 +40,8 @@ vi.mock('../lists/useLocalList', () => ({
   useLocalList: () => listController,
 }))
 
-import TechnikView, { buildDiagnostics } from './TechnikView'
+import TechnikView, { buildDiagnostics, buildLogCopy, formatLogTime } from './TechnikView'
+import { createLogger } from '../../lib/createLogger'
 
 const writeText = vi.fn(async (_text: string) => {})
 
@@ -183,5 +184,66 @@ describe('buildDiagnostics', () => {
     expect(text).toContain('Op item.create: 2')
     expect(text).toContain('Datenbankgröße: 2 KB (2 Zeilen)')
     expect(text).toContain('Persistenter Speicher: ja')
+  })
+})
+
+describe('TechnikView log section', () => {
+  it('renders the log collapsed by default', () => {
+    render(<TechnikView />)
+    const section = screen.getByTestId('log-section') as HTMLDetailsElement
+    expect(section.tagName).toBe('DETAILS')
+    expect(section.open).toBe(false)
+    expect(section.textContent).toContain('Log (')
+  })
+
+  it('shows the newest entries first after expanding', () => {
+    const logger = createLogger('p2p')
+    logger.info('first-log-entry-abc')
+    logger.info('second-log-entry-abc')
+    render(<TechnikView />)
+    fireEvent.click(screen.getByText(/^Log \(/))
+    const list = (screen.getByTestId('log-section').querySelector('ul')?.textContent) ?? ''
+    expect(list).toContain('second-log-entry-abc')
+    expect(list).toContain('first-log-entry-abc')
+    expect(list.indexOf('second-log-entry-abc')).toBeLessThan(list.indexOf('first-log-entry-abc'))
+  })
+
+  it('filters entries by minimum level', () => {
+    const logger = createLogger('p2p')
+    logger.info('info-level-log-entry')
+    logger.warn('warn-level-log-entry')
+    render(<TechnikView />)
+    fireEvent.click(screen.getByText(/^Log \(/))
+    fireEvent.change(screen.getByLabelText('Log-Stufe filtern'), { target: { value: 'warn' } })
+    const list = (screen.getByTestId('log-section').querySelector('ul')?.textContent) ?? ''
+    expect(list).toContain('warn-level-log-entry')
+    expect(list).not.toContain('info-level-log-entry')
+  })
+
+  it('copies the log without secrets', async () => {
+    const logger = createLogger('sync')
+    logger.info('sync finished with 3 ops')
+    localStorage.setItem('einkaufszettel3000.live.pairSecret', 'top-secret-pair-value')
+    render(<TechnikView />)
+    fireEvent.click(screen.getByText(/^Log \(/))
+    fireEvent.click(screen.getByRole('button', { name: 'Log kopieren' }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const text = writeText.mock.calls.at(-1)?.[0] as string
+    expect(text).toContain('[INFO] [sync] sync finished with 3 ops')
+    expect(text).toContain(formatLogTime(Date.now()).slice(0, 2))
+    expect(text).not.toContain('top-secret-pair-value')
+    expect(await screen.findByText('Log kopiert.')).toBeDefined()
+  })
+
+  it('builds the copy text newest first with time, level and namespace', () => {
+    // The view passes the buffer entries already newest first (getLogEntries()).
+    const text = buildLogCopy([
+      { timestampMs: new Date(2026, 0, 2, 11, 30, 16, 5).getTime(), level: 'error', namespace: 'sync', message: 'b' },
+      { timestampMs: new Date(2026, 0, 2, 11, 30, 15, 250).getTime(), level: 'warn', namespace: 'p2p', message: 'a' },
+    ])
+    const lines = text.split('\n')
+    expect(lines).toHaveLength(2)
+    expect(lines[0]).toBe('11:30:16.005 [ERROR] [sync] b')
+    expect(lines[1]).toBe('11:30:15.250 [WARN] [p2p] a')
   })
 })

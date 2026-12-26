@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import { getSyncStatus, reconnectSync, subscribeSyncStatus, syncNow } from '../../sync/syncController'
+import { getLogEntries, subscribeToLogEntries } from '../../lib/createLogger'
+import type { LogEntry, LogLevel } from '../../lib/createLogger'
 import type { LiveSyncStatus, RelaySocketState } from '../../sync/liveSync'
 import { useLocalList } from '../lists/useLocalList'
 
@@ -90,6 +92,35 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
   return lines.join('\n')
 }
 
+
+const LOG_LEVEL_SEVERITY: Record<LogLevel, number> = {
+  debug: 0,
+  info: 1,
+  warn: 2,
+  error: 3,
+}
+
+const LOG_LEVEL_CLASSES: Record<LogLevel, string> = {
+  debug: 'text-ink-muted',
+  info: 'text-primary',
+  warn: 'text-warn',
+  error: 'text-danger',
+}
+
+/** Timestamp as HH:MM:SS.mmm for log correlation. */
+export function formatLogTime(timestampMs: number): string {
+  const date = new Date(timestampMs)
+  const padded = (value: number, width = 2): string => String(value).padStart(width, '0')
+  return `${padded(date.getHours())}:${padded(date.getMinutes())}:${padded(date.getSeconds())}.${padded(date.getMilliseconds(), 3)}`
+}
+
+/** Copy output for the log section; contains only logged entries (SPEC §13). */
+export function buildLogCopy(entries: readonly LogEntry[]): string {
+  return entries
+    .map((entry) => `${formatLogTime(entry.timestampMs)} [${entry.level.toUpperCase()}] [${entry.namespace}] ${entry.message}`)
+    .join('\n')
+}
+
 export default function TechnikView(): ReactElement {
   const controller = useLocalList()
   const [devicePub, setDevicePub] = useState<string | null>(null)
@@ -100,8 +131,14 @@ export default function TechnikView(): ReactElement {
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [status, setStatus] = useState<LiveSyncStatus>(() => getSyncStatus())
   const [diagnosticsMessage, setDiagnosticsMessage] = useState<string | null>(null)
+  const [logEntries, setLogEntries] = useState<LogEntry[]>(() => getLogEntries())
+  const [logLevelFilter, setLogLevelFilter] = useState<'all' | LogLevel>('all')
+  const [logMessage, setLogMessage] = useState<string | null>(null)
 
   useEffect(() => subscribeSyncStatus(setStatus), [])
+
+  // Keeps the on-screen log live while the Technik view is open.
+  useEffect(() => subscribeToLogEntries(() => setLogEntries(getLogEntries())), [])
 
   useEffect(() => {
     let cancelled = false
@@ -160,6 +197,20 @@ export default function TechnikView(): ReactElement {
       setDiagnosticsMessage('Kopieren nicht möglich.')
     }
   }, [devicePub, controller, status, opsCount, dbRows, pendingOps, usageBytes, persisted])
+
+
+  const filteredLogEntries = logEntries.filter(
+    (entry) => logLevelFilter === 'all' || LOG_LEVEL_SEVERITY[entry.level] >= LOG_LEVEL_SEVERITY[logLevelFilter],
+  )
+
+  const copyLog = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(buildLogCopy(filteredLogEntries))
+      setLogMessage('Log kopiert.')
+    } catch {
+      setLogMessage('Kopieren nicht möglich.')
+    }
+  }, [filteredLogEntries])
 
   return (
     <section className="flex flex-col gap-4">
@@ -249,6 +300,35 @@ export default function TechnikView(): ReactElement {
         <button type="button" className="btn btn-ghost flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>
       {diagnosticsMessage !== null && <p className="text-sm font-semibold text-success" role="status">{diagnosticsMessage}</p>}
+
+      <details className="card p-4" data-testid="log-section">
+        <summary className="cursor-pointer font-semibold">Log ({logEntries.length})</summary>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <select
+            className="field w-auto"
+            value={logLevelFilter}
+            onChange={(event) => setLogLevelFilter(event.target.value as 'all' | LogLevel)}
+            aria-label="Log-Stufe filtern"
+          >
+            <option value="all">Alle Stufen</option>
+            <option value="info">Ab Info</option>
+            <option value="warn">Ab Warnung</option>
+            <option value="error">Nur Fehler</option>
+          </select>
+          <button type="button" className="btn btn-soft ml-auto" onClick={() => void copyLog()}>Log kopieren</button>
+        </div>
+        <ul className="mt-2 max-h-72 overflow-y-auto font-mono text-xs leading-relaxed">
+          {filteredLogEntries.map((entry, index) => (
+            <li key={`${entry.timestampMs}-${index}`} className="break-all border-b border-line py-1 last:border-0">
+              <span className="text-ink-muted">{formatLogTime(entry.timestampMs)}</span>{' '}
+              <span className={LOG_LEVEL_CLASSES[entry.level]}>{entry.level.toUpperCase()}</span>{' '}
+              <span className="font-semibold">[{entry.namespace}]</span>{' '}
+              {entry.message}
+            </li>
+          ))}
+        </ul>
+        {logMessage !== null && <p className="mt-2 text-sm font-semibold text-success" role="status">{logMessage}</p>}
+      </details>
     </section>
   )
 }

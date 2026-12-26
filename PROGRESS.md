@@ -470,3 +470,19 @@
 
 ### Not verified
 - Real-device system-theme switching (matchMedia change while the app is open).
+
+## Technik view: in-app log (TODO item, SPEC §13)
+
+### Branch `todo/technik-log` (stacked on `todo/design-tailwind`, pushed)
+
+### Done
+- `src/lib/createLogger.ts` now buffers every call in a bounded in-memory ring buffer (cap 200) as `{ timestampMs, level, namespace, message }`; console output is unchanged (still level-filtered by `setMinimumLogLevel`). New exports: `getLogEntries()` (newest first) and `subscribeToLogEntries(listener)`.
+- Technik view: new „Log“ section as a `<details>` collapsed by default (same pattern as „Verlauf“, §8.5) with the entry count in the summary, a level threshold filter (Alle Stufen / Ab Info / Ab Warnung / Nur Fehler), newest-first rows with time (HH:MM:SS.mmm), text+colour level badge, namespace and message, live updates via the subscription, and a „Log kopieren“ button reusing the „Diagnose kopieren“ pattern (`buildLogCopy`, `formatLogTime` exported for tests).
+- Secrets: the on-screen log renders exactly what the console gets, so the §13 rule (no keys, invite links, message text, coordinates) holds by construction; a test plants a pair secret in localStorage and asserts it never appears in the copy output.
+- Tests: 7 logger tests (console unchanged incl. minimum level, buffer fields, debug buffered even when console-filtered, newest first, cap 200, subscription) and 5 Technik view tests (collapsed by default, newest first after expanding, level filter, copy without secrets, copy format).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (242/242), `npm run build` OK, `npm run test:e2e` green.
+
+### Not verified
+- Visual behaviour on a real phone (the log section is scrollable, max height 18rem).
