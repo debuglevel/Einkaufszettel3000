@@ -559,3 +559,22 @@
 
 ### Not verified
 - Visual review on a real phone.
+
+## Activity log with human-readable lines (user feedback)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- `src/domain/opDescriptions.ts` (pure): German activity sentences per op/control type — item added/renamed/checked/unchecked/deleted/restored, list created, chat message sent **without text** (§13), member/device joins, group rename, removals, invites, owner/role changes, genesis. Unknown types return null. Item names for check/delete come from a resolver.
+- `src/sync/activityLogger.ts`: actor resolution (member name → device name → shortened device key), item/device name learning, watermark sets so the first snapshot after app start is absorbed silently (a reload never replays history) and each op/entry is logged exactly once across both transports. Join requests arriving on the invite room are logged („Beitrittsanfrage von Gerät „…“ erhalten“).
+- `syncController` feeds the logger from the ops and control liveQueries (own actions and remote ops alike) and seeds it once per sync start from a fold.
+- Transport plumbing demoted to debug: mailbox „chunk accepted by a relay“ / „received N control entries and N ops“; liveSync „sync finished: N new ops received“ stays info per §13.
+- Tests: 13 new (op/control descriptions incl. chat-without-text and unknown types; logger watermark, dedupe, actor fallbacks, join request).
+- Acceptance check in the e2e: the Technik log shows „… hat „Butter“ hinzugefügt“ after a real sync (asserted in `test/technik.spec.ts`).
+- Bug found on the way: live sync re-broadcast ops that arrived via the mailbox back into the room (echo) and marked its own last-sync time without a real exchange — `publish()` now sends **own ops only** (SPEC §6.2), and the Technik test uses a real exchange (B adds an item after joining).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (253/253, 37 files), `npm run build` OK, full Playwright suite 3/3 twice.
+
+### Not verified
+- Real phone; log readability with many devices (name collisions).

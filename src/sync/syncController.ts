@@ -25,8 +25,12 @@ import { loadOrCreateMailboxSigner } from '../crypto/mailboxKey'
 import { validateOp } from '../domain/ops'
 import type { OpBody } from '../domain/types'
 import { createLogger } from '../lib/createLogger'
+import { createActivityLogger } from './activityLogger'
+import { parseControlBody } from '../domain/control'
+import { foldOps } from '../domain/fold'
 
 const mailboxLog = createLogger('relay')
+const activityLog = createLogger('ops')
 /** SPEC §6.2: at least four relays, configurable via the settings (§8.10). */
 const DEFAULT_MAILBOX_RELAYS = [
   'wss://relay.damus.io',
@@ -64,6 +68,16 @@ function setStatus(next: LiveSyncStatus): void {
   status = next
   listeners.forEach((listener) => listener(next))
 }
+
+/** Human-readable activity log (SPEC §13); survives sync restarts. */
+const activityLogger = createActivityLogger(activityLog, {
+  memberName: (memberId) => controlState.members[memberId]?.name ?? null,
+  memberNameForDevice: (devicePub) => {
+    const deviceEntry = controlState.devices[devicePub]
+    if (deviceEntry === undefined) return null
+    return controlState.members[deviceEntry.memberId]?.name ?? null
+  },
+})
 
 /** The configured signalling relays, or undefined for the Trystero defaults. */
 export function getConfiguredRelayUrls(): string[] | undefined {
@@ -144,6 +158,7 @@ async function refreshInviteRooms(): Promise<void> {
       appId: APP_ID,
       relayUrls: getConfiguredRelayUrls(),
       onRequest: (request, peerId) => {
+        activityLogger.logJoinRequest(request.deviceName)
         void storeJoinRequest(getAppDatabase(), invite.inviteId, request, peerId).catch(() => {})
       },
     })
@@ -173,6 +188,7 @@ export async function sendWelcomeOverInvite(
     appId: APP_ID,
     relayUrls: getConfiguredRelayUrls(),
     onRequest: (request, peerId) => {
+      activityLogger.logJoinRequest(request.deviceName)
       void storeJoinRequest(database, inviteId, request, peerId).catch(() => {})
     },
   })
@@ -199,6 +215,17 @@ async function create(): Promise<void> {
   }
   currentGroupId = context.groupId
   await loadControlState()
+  // Seed the activity logger with the current names so new ops can be described.
+  const groupState = foldOps(
+    await getOpsByGroup(database, context.groupId),
+    context.groupId,
+    Date.now(),
+    controlState,
+  ).state
+  activityLogger.seed(
+    Object.fromEntries(Object.entries(groupState.items).map(([itemId, item]) => [itemId, item.name])),
+    { ...groupState.deviceNames },
+  )
   const controlRepository = createControlRepository(database)
   sync = createLiveSync({
     repository,
@@ -250,7 +277,7 @@ async function create(): Promise<void> {
     },
     onOps: (ops) => ingestExternalOps(ops, context.groupId),
     onOpsConfirmed: (ops) => { void confirmDelivered(ops) },
-    onLog: (message) => { mailboxLog.info(message) },
+    onLog: (message) => { mailboxLog.debug(message) },
   })
   await mailbox.start().catch((cause: unknown) => {
     mailboxLog.warn(`mailbox start failed: ${String(cause)}`)
@@ -264,13 +291,24 @@ export function startSync(): Promise<void> {
   liveQuery(() => database.ops.toArray()).subscribe((ops) => {
     if (currentGroupId === null) return
     const groupOps = ops.filter((op) => opGroupId(op) === currentGroupId)
+    activityLogger.observeOps(groupOps.flatMap((op) => {
+      try {
+        return [{ id: op.id, pubkey: op.pubkey, body: JSON.parse(op.content) as OpBody }]
+      } catch {
+        return []
+      }
+    }))
     void sync?.publish(groupOps)
     mailbox?.schedulePublish()
   })
   // When a group appears (first genesis) or control entries arrive, restart so
   // the transport and the authorisation state follow the control chain.
-  liveQuery(() => database.control.count()).subscribe(() => {
+  liveQuery(() => database.control.toArray()).subscribe((entries) => {
     void (async () => {
+      activityLogger.observeControlEntries(entries.flatMap((entry) => {
+        const body = parseControlBody(entry.content)
+        return body === null ? [] : [{ id: entry.id, pubkey: entry.pubkey, body }]
+      }))
       const context = await loadGroupContext(getAppDatabase()).catch(() => null)
       await loadControlState()
       if (context === null) return

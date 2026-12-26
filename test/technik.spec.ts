@@ -33,6 +33,12 @@ test('two joined contexts show peers and a real last sync time', async ({ browse
   await approve.click()
   await finishJoin(pageB)
 
+  // B creates a real data exchange: its item reaches A via live sync.
+  await pageB.getByRole('button', { name: 'Liste' }).click()
+  await addItem(pageB, 'Käse')
+  await pageA.getByRole('button', { name: 'Liste' }).click()
+  await expect(pageA.getByText('Käse')).toBeVisible({ timeout: 60_000 })
+
   // Both devices show two connected devices (this one + the other).
   await pageA.getByRole('button', { name: 'Technik' }).click()
   await pageB.getByRole('button', { name: 'Technik' }).click()
@@ -70,6 +76,11 @@ test('two joined contexts show peers and a real last sync time', async ({ browse
   await pageA.getByRole('button', { name: 'Liste' }).click()
   await addItem(pageA, 'Butter')
   await expect(pageB.getByTestId('last-sync')).not.toHaveText(beforeB ?? '')
+
+  // The activity log shows who did what (SPEC §13).
+  await pageA.getByRole('button', { name: 'Technik' }).click()
+  await pageA.getByText(/^Log \(/).click()
+  await expect(pageA.getByText(/hat „Butter“ hinzugefügt/)).toBeVisible({ timeout: 30_000 })
 
   await contextA.close()
   await contextB.close()

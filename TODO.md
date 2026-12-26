@@ -169,3 +169,32 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 - [x] Technik: „Relais“ is called „Relays“.
 - [x] Technik: the Relays values are aligned to the right.
 - [x] Technik: a slightly bigger separator above „App-Version“.
+- [ ] Adding a new list is already submitted when the first character was typed in.
+- [ ] The default action for tapping an item should be "details". move the switcher into the settings tab.
+- [ ] In the Gruppe view, show the users and devices as follows:
+Anna (7e3d)
+  Smartphone (3de5)
+  Desktop (8de4)
+Harold (8ea1) (dieser Nutzer)
+  iPhone (347b)
+  iPad (7ed4)
+- [ ] In the Gruppe view, if an entry is "dieses Gerät" oder "dieser Nutzer", you can change the name.
+- [ ] "Neu verbinden" should be a secondy button design.
+- [ ] "ein weiteres Gerät von mit hinzufügen" should be a secondy button design.
+- [ ] "jemanden einladen" should be a primary button design.
+- [ ] "Commit" should be "git-Commit"
+- [ ] change all ghost button designs to secondary button design.
+- [ ] The chat window should basically look like WhatsApp: Avatar left (or right if own) of the chat bubble (but outside). User name on the top left inside the bubble. Device name on the top right inside the bubble. Time on the bottom right inside the bubble. Mark date changes with a chat bubble in the center.
+- [ ] add a sample turn server (Google?) as placeholder.
+- [ ] the "Stk" abbreviation should be "Stück".
+- [ ] the overview should display the amount in "noch zu kaufen" rather than "Menge".
+- [ ] In Detail view, the "Menge", "Notiz", "Kategorie" and "Liste" must be editable.
+- [ ] "Stores" should be "Läden".
+- [ ] "Artikel hinzufügen" should be placed above the whole overview and then separated.
+- [ ] sort by "Name A-Z, "Name Z-A", "am neusten", "am ältesten", "Kategorie A-Z", "Kategorie Z-A".
+
+## Activity log with human-readable lines (user feedback)
+
+- [x] The in-app log shows who did what: item added/renamed/checked/unchecked/deleted/restored, list created, chat message sent (without text), member/device joined, group renamed, member/device removed, invites created/revoked, owner/role changes, genesis — in German (SPEC §1), actor resolved from the control chain (person name → device name → shortened device key).
+- [x] Transport plumbing („received N control entries and N ops“, „chunk accepted by a relay“) is debug level; „peer connected“/„connection lost“/join request/„sync finished (counts)“ stay info per SPEC §13.
+- [x] A reload never replays the history: the first snapshot after app start is absorbed silently, afterwards every new op/control entry is logged exactly once (watermark sets, shared across live sync and mailbox).

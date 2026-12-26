@@ -257,7 +257,7 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
       // Only a real data exchange counts as a sync (SPEC §8.9 "last sync time").
       status.lastSyncAt = Date.now()
     }
-    log.info(`sync: ${fresh.length} new ops received`)
+    log.info(`sync finished: ${fresh.length} new ops received`)
     report()
   }
 
@@ -446,7 +446,9 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
 
   return {
     publish: async (ops) => {
-      const fresh = ops.filter((op) => !broadcast.has(op.id))
+      // SPEC §6.2: a device publishes only its own ops — ops that arrived via
+      // the mailbox or a peer must not be echoed back into the room.
+      const fresh = ops.filter((op) => op.pubkey === options.devicePub && !broadcast.has(op.id))
       fresh.forEach((op) => broadcast.add(op.id))
       if (verifiedPeers.size > 0) {
         await sendInChunks(fresh).catch(fail)
