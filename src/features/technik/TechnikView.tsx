@@ -76,13 +76,13 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     'Einkaufszettel3000 Diagnose',
     `App-Version: ${input.appVersion}`,
     `Commit: ${input.commitHash}`,
-    `Geräteschlüssel: ${input.devicePublicKey ?? 'unbekannt'}`,
+    `Geräte-ID: ${input.devicePublicKey ?? 'unbekannt'}`,
     `Gruppe: ${input.group}`,
     `Epoche: ${input.epoch}`,
     `Verbundene Geräte: ${input.status.peers + 1}`,
     ...connectedDevices,
     `Verbindungsweg: ${input.status.path ?? 'unbekannt'}`,
-    `Relais: ${input.status.relayStates.length === 0
+    `Relays: ${input.status.relayStates.length === 0
       ? 'keine'
       : input.status.relayStates.map((relay) => `${relay.url} (${RELAY_STATE_LABELS[relay.state]})`).join(', ')}`,
     `Letzte Synchronisierung: ${formatLastSync(input.status.lastSyncAt)}`,
@@ -245,8 +245,8 @@ export default function TechnikView(): ReactElement {
           <dd data-testid="connection-path">{status.path ?? 'unbekannt'}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Relais</dt>
-          <dd className="text-left" data-testid="relay-states">
+          <dt className="shrink-0 font-medium text-ink-muted">Relays</dt>
+          <dd className="text-right" data-testid="relay-states">
             {status.relayStates.length === 0
               ? 'keine'
               : status.relayStates.map((relay) => (
@@ -261,7 +261,7 @@ export default function TechnikView(): ReactElement {
           <dd data-testid="last-sync">{formatLastSync(status.lastSyncAt)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Geräteschlüssel</dt>
+          <dt className="shrink-0 font-medium text-ink-muted">Geräte-ID</dt>
           <dd data-testid="device-key">{shortDeviceKey(devicePub)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
@@ -294,7 +294,7 @@ export default function TechnikView(): ReactElement {
           <dt className="shrink-0 font-medium text-ink-muted">Persistenter Speicher</dt>
           <dd data-testid="persist-state">{persistStateLabel(persisted)}</dd>
         </div>
-        <div className="flex items-baseline justify-between gap-4 py-2">
+        <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-line py-2 pt-3">
           <dt className="shrink-0 font-medium text-ink-muted">App-Version</dt>
           <dd data-testid="app-version">{__APP_VERSION__}</dd>
         </div>

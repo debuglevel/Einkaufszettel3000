@@ -1,6 +1,6 @@
 /**
  * Gruppe tab (SPEC §7 inviter/approver side): members and roles from the
- * control chain, the two invite actions ("Mich mit einem weiteren Gerät
+ * control chain, the two invite actions ("ein weiteres Gerät von mir
  * hinzufügen" for every member, "Jemanden einladen" for owner/admin), the
  * invite as QR code / copyable link / Web Share target, and pending join
  * requests with the 4-character confirmation code and manual approval.
@@ -105,7 +105,7 @@ export default function GroupView(): ReactElement {
         <>
           <div className="card p-4">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">{group.groupName ?? 'Gruppe'}</span>
+              <span className="text-sm font-semibold tracking-wide text-ink-muted">{group.groupName ?? 'Gruppe'}</span>
               {group.groupId !== null && (
                 <button
                   type="button"
@@ -126,16 +126,20 @@ export default function GroupView(): ReactElement {
               ))}
             </ul>
             <ul className="mt-2 divide-y divide-line">
-              {group.devices.map((device) => (
-                <li key={device.devicePub} className="py-1.5 text-sm text-ink-muted">
-                  <span>{deviceNameFor(device.devicePub) ?? device.devicePub.slice(0, 4)}</span>
-                </li>
-              ))}
+              {group.devices.map((device) => {
+                const isOwn = device.devicePub === group.ownDevicePub
+                const label = `${deviceNameFor(device.devicePub) ?? device.devicePub.slice(0, 4)}${isOwn ? ' (dieses Gerät)' : ''}`
+                return (
+                  <li key={device.devicePub} className="py-1.5 text-sm text-ink-muted">
+                    <span className={isOwn ? 'font-semibold text-ink' : undefined}>{label}</span>
+                  </li>
+                )
+              })}
             </ul>
           </div>
 
           <div className="card p-4">
-            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Teilen</span>
+            <span className="text-sm font-semibold tracking-wide text-ink-muted">Einladungen</span>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
@@ -143,7 +147,7 @@ export default function GroupView(): ReactElement {
                 disabled={group.creatingInvite}
                 onClick={() => void group.createInviteLink('device')}
               >
-                Mich mit einem weiteren Gerät hinzufügen
+                ein weiteres Gerät von mir hinzufügen
               </button>
               <button
                 type="button"
@@ -166,25 +170,28 @@ export default function GroupView(): ReactElement {
                   )}
                 </div>
                 {copyMessage !== null && <p className="text-sm font-semibold text-success" role="status">{copyMessage}</p>}
+                {group.inviteStatusMessage !== null && <p className="text-sm font-semibold text-success" role="status">{group.inviteStatusMessage}</p>}
               </div>
             )}
           </div>
 
           <div className="card p-4">
-            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Beitrittsgesuche</span>
+            <span className="text-sm font-semibold tracking-wide text-ink-muted">Beitrittsgesuche</span>
+            {group.joinStatusMessage !== null && <p className="text-sm font-semibold text-success" role="status">{group.joinStatusMessage}</p>}
             {group.pendingJoinRequests.length === 0 ? (
               <p className="mt-2 text-sm text-ink-muted">Keine offenen Beitrittsgesuche.</p>
             ) : (
               <ul className="mt-2 flex flex-col gap-2">
                 {group.pendingJoinRequests.map((request) => (
                   <li key={request.requestId} className="rounded-xl border border-line p-3">
-                    <span className="block">
+                    <p className="block">
                       {request.kind === 'person'
-                        ? `${request.name ?? 'Unbekannter'} möchte beitreten`
-                        : `Ein weiteres Gerät (${request.deviceName}) möchte beitreten`}
-                    </span>
-                    <span className="mt-1 block text-sm text-ink-muted">Bestätigungscode</span>
-                    <span className="block font-bold tracking-[0.2em] text-primary">{confirmationCode(request.joinerPublicKey)}</span>
+                        ? `${request.name ?? 'Unbekannter'} möchte beitreten.`
+                        : `Ein Gerät namens „${request.deviceName}“ möchte beitreten.`}
+                      {' '}Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein:{' '}
+                      <strong className="font-mono tracking-[0.2em] text-primary">{confirmationCode(request.joinerPublicKey)}</strong>.
+                      Wenn nicht, handelt es sich um jemand anderen!
+                    </p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request)}>Annehmen</button>
                       <button type="button" className="btn btn-danger-ghost flex-1" onClick={() => void group.rejectRequest(request)}>Ablehnen</button>

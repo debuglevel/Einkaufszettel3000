@@ -9,6 +9,7 @@ import GroupView from './features/group/GroupView'
 import JoinScreen from './features/join/JoinScreen'
 import SettingsView from './features/settings/SettingsView'
 import { useChat } from './features/chat/useChat'
+import { loadLastTab, saveLastTab } from './lib/settings'
 
 type Tab = 'liste' | 'chat' | 'gruppe' | 'technik' | 'stores' | 'rezept' | 'mehr'
 
@@ -23,6 +24,7 @@ const NAV_ITEMS: ReadonlyArray<{ id: Tab; label: string; icon: string }> = [
 ]
 
 const JOIN_HASH_PATTERN = /^#\/join\/(.*)$/
+const TAB_IDS = NAV_ITEMS.map((item) => item.id)
 
 /** Extract the encoded join payload from `#/join/<payload>` (null = normal app). */
 export function readJoinFragment(hash: string): string | null {
@@ -31,7 +33,10 @@ export function readJoinFragment(hash: string): string | null {
 }
 
 export default function App(): ReactElement {
-  const [activeTab, setActiveTab] = useState<Tab>('liste')
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const stored = loadLastTab(TAB_IDS)
+    return stored !== null && TAB_IDS.includes(stored as Tab) ? (stored as Tab) : 'liste'
+  })
   const [joinFragment, setJoinFragment] = useState(() => readJoinFragment(window.location.hash))
   const chat = useChat()
 
@@ -40,6 +45,11 @@ export default function App(): ReactElement {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  // A reload stays on the same tab (user feedback).
+  useEffect(() => {
+    saveLastTab(activeTab)
+  }, [activeTab])
 
   if (joinFragment !== null) {
     return (

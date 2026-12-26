@@ -24,7 +24,7 @@ export default function SyncCard(): ReactElement {
 
   return (
     <div className="card flex flex-col gap-2 p-4">
-      <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Live-Sync</span>
+      <span className="text-sm font-semibold tracking-wide text-ink-muted">Live-Sync</span>
       {status !== null && <p className="font-semibold" role="status" data-testid="sync-status">{describe(status)}</p>}
       <p className="text-sm text-ink-muted">Letzter Abgleich: {status?.lastSyncAt ? new Date(status.lastSyncAt).toLocaleTimeString('de-DE') : '–'}</p>
       <div className="flex gap-2">

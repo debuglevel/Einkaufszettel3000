@@ -68,3 +68,30 @@ export function saveListFilter(selection: ListSelection): void {
     // ignore storage errors
   }
 }
+
+/** Last-active-tab key (user feedback: a reload stays on the same tab). */
+export function tabKey(): string {
+  const channel = import.meta.env.VITE_CHANNEL ?? 'live'
+  return `einkaufszettel3000.${channel}.tab`
+}
+
+/** The last active tab so a reload stays on the same tab (user feedback). */
+export function loadLastTab(validTabs: readonly string[]): string | null {
+  try {
+    const stored = localStorage.getItem(tabKey())
+    if (stored !== null && validTabs.includes(stored)) {
+      return stored
+    }
+  } catch {
+    // localStorage may be unavailable in private mode
+  }
+  return null
+}
+
+export function saveLastTab(tab: string): void {
+  try {
+    localStorage.setItem(tabKey(), tab)
+  } catch {
+    // localStorage may be unavailable in private mode
+  }
+}

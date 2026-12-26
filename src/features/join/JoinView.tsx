@@ -51,8 +51,9 @@ export default function JoinView(props: JoinViewProps): ReactElement {
       <section className="flex flex-col gap-4 py-8" aria-label="Einladung">
         <div className="card p-6 text-center">
           <p aria-hidden="true" className="text-4xl">🎉</p>
-          <h2 className="mt-2 text-xl font-bold">Du bist der Gruppe beigetreten.</h2>
-          {props.groupName !== null && <p className="mt-1 text-sm text-ink-muted">{`Gruppe: ${props.groupName}`}</p>}
+          <h2 className="mt-2 text-xl font-bold">
+            {props.groupName !== null ? `Du bist der Gruppe „${props.groupName}“ beigetreten.` : 'Du bist der Gruppe beigetreten.'}
+          </h2>
         </div>
         <button type="button" className="btn btn-primary" onClick={props.onFinish}>Weiter zur App</button>
       </section>
@@ -66,13 +67,12 @@ export default function JoinView(props: JoinViewProps): ReactElement {
           <h2 className="text-xl font-bold">Warte auf Bestätigung</h2>
           {props.confirmationCode !== null && (
             <>
-              <p className="mt-2 text-sm text-ink-muted">Bestätigungscode</p>
-              <p className="text-3xl font-bold tracking-[0.3em] text-primary">{props.confirmationCode}</p>
+              <p className="mt-2 text-sm text-ink-muted">
+                Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist:
+              </p>
+              <p className="mt-3 text-3xl font-bold tracking-[0.3em] text-primary">{props.confirmationCode}</p>
             </>
           )}
-          <p className="mt-2 text-sm text-ink-muted">
-            Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen.
-          </p>
         </div>
         <button type="button" className="btn btn-primary" onClick={props.onFinish}>Abbrechen und zur App</button>
       </section>

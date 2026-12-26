@@ -538,3 +538,24 @@
 
 ### Not verified
 - Real phone and real public relays end-to-end (the relay check script covers single-relay publish/read only); multi-device mailbox timing on slow networks.
+
+## UI text and layout fixes (user feedback, TODO section)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- Joiner pending screen: the doubled „Warte auf Bestätigung“ text is replaced by „Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist:“ followed by the large code (SPEC §7 updated accordingly).
+- Approver request rows: „Ein Gerät namens „…“ möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: <code>. Wenn nicht, handelt es sich um jemand anderen!“ (same structure for person requests with the member name).
+- Join success: „Du bist der Gruppe „Einkaufsgruppe“ beigetreten.“ in one heading (no second line).
+- Sub-headings (Mitglieder/Gruppe name, Einladungen, Beitrittsgesuche, Live-Sync, Erscheinungsbild) are no longer rendered uppercase.
+- Invite button label: „ein weiteres Gerät von mir hinzufügen“; card label „Teilen“ → „Einladungen“.
+- Mitglieder devices list marks the current device as „3818 (dieses Gerät)“ (useGroup exposes ownDevicePub).
+- „Beitritt bestätigt.“ and „Beitrittsgesuch abgelehnt.“ are rendered inside the Beitrittsgesuche card (status messages split into invite/join/general).
+- A reload stays on the same tab (`loadLastTab`/`saveLastTab` in settings, channel-prefixed key).
+- Technik: „Geräteschlüssel“ → „Geräte-ID“ (public identifier), „Relais“ → „Relays“, relay values right-aligned, and a stronger separator above „App-Version“.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (240/240), `npm run build` OK, full Playwright suite (3 specs) passed twice. Also fixed the test infrastructure flake: Playwright traces are disabled (the WSL /mnt/c filesystem dropped trace files mid-run) and stale dev servers are killed before runs.
+
+### Not verified
+- Visual review on a real phone.

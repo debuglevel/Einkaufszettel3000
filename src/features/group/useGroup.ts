@@ -39,11 +39,14 @@ export interface UseGroupResult {
   members: GroupMemberView[]
   devices: GroupDeviceView[]
   ownMemberId: string | null
+  ownDevicePub: string | null
   canInvitePersons: boolean
   invite: GroupInvite | null
   creatingInvite: boolean
   pendingJoinRequests: PendingJoinRequest[]
   statusMessage: string | null
+  inviteStatusMessage: string | null
+  joinStatusMessage: string | null
   hasLegacyData: boolean
   deleteLegacyData(): Promise<void>
   refresh(): Promise<void>
@@ -63,6 +66,9 @@ export function useGroup(): UseGroupResult {
   const [error, setError] = useState<string | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [ownMemberId, setOwnMemberId] = useState<string | null>(null)
+  const [ownDevicePub, setOwnDevicePub] = useState<string | null>(null)
+  const [inviteStatusMessage, setInviteStatusMessage] = useState<string | null>(null)
+  const [joinStatusMessage, setJoinStatusMessage] = useState<string | null>(null)
   const [canInvitePersons, setCanInvitePersons] = useState(false)
   const [hasLegacyData, setHasLegacyData] = useState(false)
 
@@ -78,6 +84,7 @@ export function useGroup(): UseGroupResult {
       const deviceEntry = nextChain.state.devices[device.devicePub]
       const member = deviceEntry !== undefined ? nextChain.state.members[deviceEntry.memberId] : undefined
       setOwnMemberId(member?.memberId ?? null)
+      setOwnDevicePub(device.devicePub)
       setCanInvitePersons(member?.roles.owner === true || member?.roles.admin === true)
       setPendingJoinRequests(await readPendingJoinRequests(database))
       setHasLegacyData(await hasLegacyOps(database, nextChain.groupId))
@@ -116,7 +123,7 @@ export function useGroup(): UseGroupResult {
 
   const createInviteLink = useCallback(async (kind: 'device' | 'person'): Promise<void> => {
     setCreatingInvite(true)
-    setStatusMessage(null)
+    setInviteStatusMessage(null)
     try {
       const database = getAppDatabase()
       const device = await loadOrCreateDeviceIdentity(database)
@@ -124,7 +131,7 @@ export function useGroup(): UseGroupResult {
       setInvite(await createInvite(database, device, kind, appUrl))
       // Every member can approve later: share the invite secret over the main room.
       await broadcastInvites()
-      setStatusMessage('Einladung erstellt.')
+      setInviteStatusMessage('Einladung erstellt.')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -134,7 +141,7 @@ export function useGroup(): UseGroupResult {
   }, [refresh])
 
   const approveRequest = useCallback(async (request: PendingJoinRequest): Promise<void> => {
-    setStatusMessage(null)
+    setJoinStatusMessage(null)
     try {
       const database = getAppDatabase()
       const device = await loadOrCreateDeviceIdentity(database)
@@ -143,7 +150,7 @@ export function useGroup(): UseGroupResult {
         approverDevicePub: device.devicePub,
         ciphertext: encryptWelcome(device.secretKey, request.joinerPublicKey, welcome),
       })
-      setStatusMessage('Beitritt bestätigt.')
+      setJoinStatusMessage('Beitritt bestätigt.')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -151,11 +158,11 @@ export function useGroup(): UseGroupResult {
   }, [refresh])
 
   const rejectRequest = useCallback(async (request: PendingJoinRequest): Promise<void> => {
-    setStatusMessage(null)
+    setJoinStatusMessage(null)
     try {
       const database = getAppDatabase()
       await removeJoinRequest(database, request.inviteId, request.requestId)
-      setStatusMessage('Beitrittsgesuch abgelehnt.')
+      setJoinStatusMessage('Beitrittsgesuch abgelehnt.')
       await refresh()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -186,11 +193,14 @@ export function useGroup(): UseGroupResult {
     members,
     devices,
     ownMemberId,
+    ownDevicePub,
     canInvitePersons,
     invite,
     creatingInvite,
     pendingJoinRequests,
     statusMessage,
+    inviteStatusMessage,
+    joinStatusMessage,
     hasLegacyData,
     deleteLegacyData,
     refresh,

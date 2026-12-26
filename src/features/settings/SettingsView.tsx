@@ -21,7 +21,7 @@ export default function SettingsView(): ReactElement {
       <h2 className="text-lg font-bold">Einstellungen</h2>
 
       <div className="card p-4">
-        <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Erscheinungsbild</span>
+        <span className="text-sm font-semibold tracking-wide text-ink-muted">Erscheinungsbild</span>
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Farbschema wählen">
           {THEME_OPTIONS.map((option) => (
             <button

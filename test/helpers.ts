@@ -17,7 +17,7 @@ export async function openApp(context: BrowserContext, path = '/'): Promise<Page
 /** Opens the Gruppe tab and creates a device invite; returns the join link. */
 export async function createDeviceInvite(page: Page): Promise<string> {
   await page.getByRole('button', { name: 'Gruppe' }).click()
-  await page.getByRole('button', { name: 'Mich mit einem weiteren Gerät hinzufügen' }).click()
+  await page.getByRole('button', { name: 'ein weiteres Gerät von mir hinzufügen' }).click()
   const linkElement = page.getByText(/#\/join\//).first()
   await linkElement.waitFor({ timeout: 30_000 })
   const text = (await linkElement.textContent()) ?? ''
@@ -37,7 +37,7 @@ export async function requestJoin(page: Page, link: string, deviceName: string):
 
 /** Waits until the joiner was approved and returns to the app. */
 export async function finishJoin(page: Page): Promise<void> {
-  await page.getByText('Du bist der Gruppe beigetreten.').waitFor({ timeout: 60_000 })
+  await page.getByText(/Du bist der Gruppe .* beigetreten\./).waitFor({ timeout: 60_000 })
   await page.getByRole('button', { name: 'Weiter zur App' }).click()
 }
 

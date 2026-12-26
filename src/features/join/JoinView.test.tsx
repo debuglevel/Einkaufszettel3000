@@ -47,17 +47,15 @@ describe('JoinView', () => {
 
   it('shows the confirmation code and pending text while waiting (SPEC §7.2)', () => {
     render(<JoinView {...createProps({ phase: 'pending', confirmationCode: 'AB12' })} />)
-    expect(screen.getByText('Bestätigungscode')).toBeDefined()
     expect(screen.getByText('AB12')).toBeDefined()
     expect(
-      screen.getByText('Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen.'),
+      screen.getByText((_, element) => element?.textContent === 'Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist:'),
     ).toBeDefined()
   })
 
   it('shows success after joining', () => {
     render(<JoinView {...createProps({ phase: 'joined', groupName: 'Fachschaft' })} />)
-    expect(screen.getByText('Du bist der Gruppe beigetreten.')).toBeDefined()
-    expect(screen.getByText('Gruppe: Fachschaft')).toBeDefined()
+    expect(screen.getByText('Du bist der Gruppe „Fachschaft“ beigetreten.')).toBeDefined()
   })
 
   it('shows an error message from the controller', () => {
