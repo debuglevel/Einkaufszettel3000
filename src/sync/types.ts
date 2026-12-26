@@ -12,16 +12,13 @@ export interface TransportStatus {
 }
 
 /**
- * Everything a transport needs to reach the group (SPEC §6).
- * In Phases 3–9 the fields are derived from the temporary pairing secret
- * (SPEC §15 "Temporary pairing"); from Phase 10 on they come from the
- * control chain and the current epoch key.
+ * Everything a transport needs to reach the group (SPEC §6): every field is
+ * derived from the group's current epoch key with `deriveGroupKeyDerivations`
+ * (TODO Task 2); the temporary pairing secret is gone.
  */
 export interface GroupContext {
-  /** SHA-256 of the pairing secret (temporary) or the genesis event id (later). */
+  /** Genesis event id of the control chain (SPEC §5.2, TODO Task 2). */
   groupId: string
-  /** Derivation secret for HKDF: the pairing secret in Phases 3–9. */
-  derivationSecret: string
   /** Trystero room id (HKDF-derived). */
   roomId: string
   /** Trystero room password (HKDF-derived). */

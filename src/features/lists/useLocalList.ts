@@ -4,7 +4,7 @@ import { getAppDatabase } from '../../data/appDatabase'
 import { createOpsRepository } from '../../data/opsRepository'
 import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
-import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
+import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
 import type { GroupState } from '../../domain/fold'
 import type { Quantity, SignedOp } from '../../domain/types'
 import type { ChainDef } from '../../domain/store'
@@ -57,7 +57,18 @@ async function openStore(): Promise<LocalListStore> {
       await database.meta.put({ key, value })
     },
   }
-  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, meta })
+  // One group context for ops, control chain, live sync and mailbox (Task 2).
+  const context = await ensureGroupContext(database, device)
+  if (context === null) {
+    throw new Error('Ein Beitritt wird gerade erwartet – öffne den Einladungslink erneut.')
+  }
+  const store = new LocalListStore({
+    repository,
+    device,
+    groupId: context.groupId,
+    meta,
+    getControlState: async () => (await loadControlChain(database)).state,
+  })
   await store.init()
   return store
 }

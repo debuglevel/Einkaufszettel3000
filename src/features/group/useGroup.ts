@@ -1,19 +1,22 @@
 /**
- * Gruppe tab state (SPEC §7 inviter/approver side): loads the control chain,
- * creates invites (join links), reads/approves/rejects pending join requests.
+ * Gruppe tab state (SPEC §7): loads the control chain, creates invites (join
+ * links without the epoch key), reads/approves/rejects join requests that
+ * arrive over the invite rooms (TODO Task 2).
  */
 
 import { useCallback, useEffect, useState } from 'react'
 import { getAppDatabase } from '../../data/appDatabase'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
+import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
 import {
   approveJoinRequest,
   createInvite,
-  ensureControlChain,
   readPendingJoinRequests,
-  rejectJoinRequest,
+  removeJoinRequest,
 } from '../../sync/joinFlow'
 import type { GroupInvite, PendingJoinRequest } from '../../sync/joinFlow'
+import { encryptWelcome } from '../../sync/join'
+import { broadcastInvites, sendWelcomeOverInvite } from '../../sync/syncController'
 import type { ControlChainResult } from '../../domain/controlEvents'
 
 export interface GroupMemberView {
@@ -42,8 +45,8 @@ export interface UseGroupResult {
   statusMessage: string | null
   refresh(): Promise<void>
   createInviteLink(kind: 'device' | 'person'): Promise<void>
-  approveRequest(requestId: string): Promise<void>
-  rejectRequest(requestId: string): Promise<void>
+  approveRequest(request: PendingJoinRequest): Promise<void>
+  rejectRequest(request: PendingJoinRequest): Promise<void>
 }
 
 const JOIN_REQUEST_POLL_INTERVAL_MS = 5000
@@ -63,11 +66,13 @@ export function useGroup(): UseGroupResult {
     try {
       const database = getAppDatabase()
       const device = await loadOrCreateDeviceIdentity(database)
-      const nextChain = await ensureControlChain(database, device)
+      // The group is bootstrapped here and on first list use; a device in the
+      // join flow never creates its own genesis (TODO Task 2).
+      await ensureGroupContext(database, device)
+      const nextChain = await loadControlChain(database)
       setChain(nextChain)
-      const member = nextChain.state.devices[device.devicePub] !== undefined
-        ? nextChain.state.members[nextChain.state.devices[device.devicePub].memberId]
-        : undefined
+      const deviceEntry = nextChain.state.devices[device.devicePub]
+      const member = deviceEntry !== undefined ? nextChain.state.members[deviceEntry.memberId] : undefined
       setOwnMemberId(member?.memberId ?? null)
       setCanInvitePersons(member?.roles.owner === true || member?.roles.admin === true)
       setPendingJoinRequests(await readPendingJoinRequests(database))
@@ -98,6 +103,8 @@ export function useGroup(): UseGroupResult {
       const device = await loadOrCreateDeviceIdentity(database)
       const appUrl = `${window.location.origin}${window.location.pathname}`
       setInvite(await createInvite(database, device, kind, appUrl))
+      // Every member can approve later: share the invite secret over the main room.
+      await broadcastInvites()
       setStatusMessage('Einladung erstellt.')
       await refresh()
     } catch (cause) {
@@ -107,12 +114,16 @@ export function useGroup(): UseGroupResult {
     }
   }, [refresh])
 
-  const approveRequest = useCallback(async (requestId: string): Promise<void> => {
+  const approveRequest = useCallback(async (request: PendingJoinRequest): Promise<void> => {
     setStatusMessage(null)
     try {
       const database = getAppDatabase()
       const device = await loadOrCreateDeviceIdentity(database)
-      await approveJoinRequest(database, device, requestId)
+      const welcome = await approveJoinRequest(database, device, request)
+      await sendWelcomeOverInvite(request.inviteId, request.peerId, {
+        approverDevicePub: device.devicePub,
+        ciphertext: encryptWelcome(device.secretKey, request.joinerPublicKey, welcome),
+      })
       setStatusMessage('Beitritt bestätigt.')
       await refresh()
     } catch (cause) {
@@ -120,11 +131,11 @@ export function useGroup(): UseGroupResult {
     }
   }, [refresh])
 
-  const rejectRequest = useCallback(async (requestId: string): Promise<void> => {
+  const rejectRequest = useCallback(async (request: PendingJoinRequest): Promise<void> => {
     setStatusMessage(null)
     try {
       const database = getAppDatabase()
-      await rejectJoinRequest(database, requestId)
+      await removeJoinRequest(database, request.inviteId, request.requestId)
       setStatusMessage('Beitrittsgesuch abgelehnt.')
       await refresh()
     } catch (cause) {

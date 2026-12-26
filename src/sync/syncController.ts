@@ -1,23 +1,35 @@
 /**
- * App-wide owner of the single live sync instance: pairing secret (temporary,
- * SPEC §15), TURN setting, status subscription and op broadcasting.
+ * App-wide owner of the single live sync instance (TODO Task 2): the group
+ * context (genesis id + epoch key, SPEC §5/§6) drives everything — ops,
+ * control chain, live sync and the mailbox derivations. The temporary pairing
+ * secret is gone.
  */
 import { liveQuery } from 'dexie'
 import { getAppDatabase } from '../data/appDatabase'
 import { createOpsRepository } from '../data/opsRepository'
-import { TEMPORARY_GROUP_ID } from '../data/temporaryGroup'
 import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
 import type { SignedOp } from '../domain/types'
+import type { ControlState } from '../domain/control'
+import { emptyControlState } from '../domain/controlEvents'
+import { canApplyOp } from '../domain/opPermissions'
 import { createLiveSync } from './liveSync'
 import type { LiveSync, LiveSyncStatus, TurnConfig } from './liveSync'
-import { derivePairingContext, parsePairSecret } from './pairing'
+import { getOpsByGroup, loadControlChain, loadGroupContext, opGroupId } from './groupContext'
+import { createControlRepository } from '../data/controlRepository'
+import type { StoredInvite } from './joinFlow'
+import { readStoredInvites, removeExpiredInvites, storeInvite, storeJoinRequest } from './joinFlow'
+import { closeInviteRoom, openInviteRoom } from './inviteRoom'
 
 const channel = (): string => import.meta.env.VITE_CHANNEL ?? 'live'
 const key = (name: string): string => `einkaufszettel3000.${channel()}.${name}`
 const PENDING_CHAT_KEY = 'chat-pending-message-ids'
+const APP_ID = `einkaufszettel3000-${channel()}`
 
 let sync: LiveSync | null = null
 let starting: Promise<void> | null = null
+let currentGroupId: string | null = null
+let controlState: ControlState = emptyControlState()
+let controlHead: string | null = null
 let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [], peerDevices: [] }
 const listeners = new Set<(status: LiveSyncStatus) => void>()
 
@@ -37,18 +49,6 @@ function setStatus(next: LiveSyncStatus): void {
   listeners.forEach((listener) => listener(next))
 }
 
-function pairSecret(): string {
-  let secret = localStorage.getItem(key('pairSecret'))
-  if (secret === null) {
-    secret = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
-    localStorage.setItem(key('pairSecret'), secret)
-  }
-  return secret
-}
-
-export const pairLink = (): string =>
-  `${window.location.origin}${window.location.pathname}#/pair/${pairSecret()}`
-
 export function loadTurn(): TurnConfig | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(key('turn')) ?? 'null') as TurnConfig | null
@@ -61,18 +61,6 @@ export function loadTurn(): TurnConfig | undefined {
 export async function saveTurn(turn: TurnConfig): Promise<void> {
   localStorage.setItem(key('turn'), JSON.stringify(turn))
   await restartSync()
-}
-
-/** Takes over the secret of a `#/pair/<secret>` link and removes it from the address bar. */
-export function consumePairFragment(): boolean {
-  const secret = parsePairSecret(window.location.hash)
-  if (secret === null) return false
-  window.history.replaceState(null, '', window.location.pathname)
-  const current = localStorage.getItem(key('pairSecret'))
-  if (!/^[0-9a-f]{32}$/.test(secret) || secret === current) return false
-  if (current !== null && !window.confirm('Dieses Gerät koppeln? Die Listen beider Geräte werden zusammengeführt.')) return false
-  localStorage.setItem(key('pairSecret'), secret)
-  return true
 }
 
 async function confirmDelivered(ops: SignedOp[]): Promise<void> {
@@ -89,45 +77,142 @@ async function confirmDelivered(ops: SignedOp[]): Promise<void> {
   })
 }
 
+async function loadControlState(): Promise<void> {
+  const chain = await loadControlChain(getAppDatabase())
+  controlState = chain.state
+  controlHead = chain.headEventId
+}
+
+/** Invite rooms: one Trystero room per known invite secret (SPEC §7.3). */
+const inviteRoomHandles = new Map<string, { secretHex: string }>()
+
+async function refreshInviteRooms(): Promise<void> {
+  const database = getAppDatabase()
+  await removeExpiredInvites(database)
+  const invites = await readStoredInvites(database)
+  const active = new Set(invites.map((invite) => invite.inviteId))
+  for (const invite of invites) {
+    if (inviteRoomHandles.has(invite.inviteId)) continue
+    await openInviteRoom({
+      secretHex: invite.secretHex,
+      appId: APP_ID,
+      onRequest: (request, peerId) => {
+        void storeJoinRequest(getAppDatabase(), invite.inviteId, request, peerId).catch(() => {})
+      },
+    })
+    inviteRoomHandles.set(invite.inviteId, { secretHex: invite.secretHex })
+  }
+  for (const [inviteId, handle] of inviteRoomHandles) {
+    if (!active.has(inviteId)) {
+      await closeInviteRoom(handle.secretHex)
+      inviteRoomHandles.delete(inviteId)
+    }
+  }
+}
+
+/** Delivers a welcome to a joiner inside the invite room (SPEC §7.4). */
+export async function sendWelcomeOverInvite(
+  inviteId: string,
+  targetPeerId: string,
+  envelope: { approverDevicePub: string; ciphertext: string },
+): Promise<void> {
+  const database = getAppDatabase()
+  const invite = (await readStoredInvites(database)).find((entry) => entry.inviteId === inviteId)
+  if (invite === undefined) {
+    throw new Error('Die Einladung wurde nicht gefunden.')
+  }
+  const handle = await openInviteRoom({
+    secretHex: invite.secretHex,
+    appId: APP_ID,
+    onRequest: (request, peerId) => {
+      void storeJoinRequest(database, inviteId, request, peerId).catch(() => {})
+    },
+  })
+  await handle.sendWelcome(targetPeerId, envelope)
+}
+
+/** Shares our active invite secrets with all verified members (SPEC §7.3). */
+export async function broadcastInvites(): Promise<void> {
+  await sync?.sendInvitesNow()
+}
+
 async function create(): Promise<void> {
   const database = getAppDatabase()
   const repository = createOpsRepository(database)
   const device = await loadOrCreateDeviceIdentity(database)
-  const context = await derivePairingContext(pairSecret())
-  const relays = localStorage.getItem(key('relays'))
+  const context = await loadGroupContext(database)
+  if (context === null) {
+    // No group yet: live sync starts as soon as one appears (see liveQuery).
+    sync = null
+    currentGroupId = null
+    return
+  }
+  currentGroupId = context.groupId
+  await loadControlState()
+  const controlRepository = createControlRepository(database)
   sync = createLiveSync({
     repository,
     devicePub: device.devicePub,
-    // Ops keep the constant group id so that existing local data stays valid.
-    groupId: TEMPORARY_GROUP_ID,
-    appId: `einkaufszettel3000-${channel()}`,
-    roomId: context.roomId,
-    roomPassword: context.roomPassword,
+    deviceSecretKey: device.secretKey,
+    groupId: context.groupId,
+    appId: APP_ID,
+    roomId: context.derivations.roomId,
+    roomPassword: context.derivations.roomPassword,
     turn: loadTurn(),
-    relayUrls: relays ? (JSON.parse(relays) as string[]) : undefined,
+    relayUrls: localStorage.getItem(key('relays')) !== null
+      ? (JSON.parse(localStorage.getItem(key('relays')) as string) as string[])
+      : undefined,
     onStatus: setStatus,
     onDelivered: (ops) => { void confirmDelivered(ops) },
+    getGroupOps: () => getOpsByGroup(database, context.groupId),
+    getControlEntries: () => controlRepository.getAllControlEntries(),
+    onControlEntries: async (entries) => {
+      await controlRepository.bulkPutControlEntries(entries)
+      await loadControlState()
+    },
+    getControlHead: () => controlHead,
+    isDeviceAuthorised: (devicePub) => controlState.devices[devicePub] !== undefined,
+    isOpAllowed: (opBody, signerDevicePub) => canApplyOp(controlState, signerDevicePub, opBody),
+    getActiveInvites: async () => await readStoredInvites(database),
+    onActiveInvites: async (invites) => {
+      for (const invite of invites) {
+        await storeInvite(database, invite as StoredInvite).catch(() => {})
+      }
+      await refreshInviteRooms()
+    },
   })
+  await refreshInviteRooms()
 }
 
 export function startSync(): Promise<void> {
   if (starting !== null) return starting
   starting = create()
   const database = getAppDatabase()
-  liveQuery(() => database.ops.toArray()).subscribe((ops) => { void sync?.publish(ops) })
+  liveQuery(() => database.ops.toArray()).subscribe((ops) => {
+    if (currentGroupId === null) return
+    void sync?.publish(ops.filter((op) => opGroupId(op) === currentGroupId))
+  })
+  // When a group appears (first genesis) or control entries arrive, restart so
+  // the transport and the authorisation state follow the control chain.
+  liveQuery(() => database.control.count()).subscribe(() => {
+    void (async () => {
+      const context = await loadGroupContext(getAppDatabase()).catch(() => null)
+      await loadControlState()
+      if (context === null) return
+      if (sync === null) await restartSync()
+    })()
+  })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void sync?.refresh()
   })
   window.addEventListener('online', () => { void sync?.reconnect() })
-  window.addEventListener('hashchange', () => {
-    if (consumePairFragment()) void restartSync()
-  })
   return starting
 }
 
 export async function restartSync(): Promise<void> {
   await starting
   await sync?.stop()
+  sync = null
   await create()
 }
 

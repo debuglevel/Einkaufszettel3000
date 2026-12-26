@@ -22,7 +22,7 @@ describe('join link (SPEC §7)', () => {
   it('round-trips a device join payload', () => {
     const payload = {
       groupId: hex64(64),
-      epochKey: hex64(64),
+      secret: hex64(64),
       kind: 'device' as const,
       expiresAt: 1234567890,
     }
@@ -34,7 +34,7 @@ describe('join link (SPEC §7)', () => {
   it('builds a full link with the #/join/ fragment', () => {
     const payload = {
       groupId: hex64(64),
-      epochKey: hex64(64),
+      secret: hex64(64),
       kind: 'device' as const,
       expiresAt: 1234567890,
     }
@@ -48,10 +48,10 @@ describe('join link (SPEC §7)', () => {
     expect(decodeJoinPayload('')).toBeNull()
   })
 
-  it('rejects a payload with a wrong epoch key length', () => {
+  it('rejects a payload with a wrong secret length (no epoch key in the link, §7)', () => {
     const payload = {
       groupId: hex64(64),
-      epochKey: 'short',
+      secret: 'short',
       kind: 'device' as const,
       expiresAt: 1234567890,
     }

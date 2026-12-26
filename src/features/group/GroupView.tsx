@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import QRCode from 'qrcode'
 import { useGroup } from './useGroup'
+import { confirmationCode } from '../../sync/join'
 import { useLocalList } from '../lists/useLocalList'
 import SyncCard from './SyncCard'
 
@@ -148,10 +149,11 @@ export default function GroupView(): ReactElement {
                         ? `${request.name ?? 'Unbekannter'} möchte beitreten`
                         : `Ein weiteres Gerät (${request.deviceName}) möchte beitreten`}
                     </span>
-                    <span className="mt-1 block font-bold tracking-[0.2em] text-primary">{`Bestätigungscode: ${request.code}`}</span>
+                    <span className="mt-1 block text-sm text-ink-muted">Bestätigungscode</span>
+                    <span className="block font-bold tracking-[0.2em] text-primary">{confirmationCode(request.joinerPublicKey)}</span>
                     <div className="mt-2 flex gap-2">
-                      <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request.requestId)}>Annehmen</button>
-                      <button type="button" className="btn btn-danger-ghost flex-1" onClick={() => void group.rejectRequest(request.requestId)}>Ablehnen</button>
+                      <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request)}>Annehmen</button>
+                      <button type="button" className="btn btn-danger-ghost flex-1" onClick={() => void group.rejectRequest(request)}>Ablehnen</button>
                     </div>
                   </li>
                 ))}

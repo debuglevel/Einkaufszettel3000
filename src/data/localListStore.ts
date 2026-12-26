@@ -5,6 +5,7 @@ import { createHybridClock, isFutureHlc, nextHlc, observeHlc } from '../domain/h
 import type { HybridClockState } from '../domain/hlc'
 import type { OpBody, Quantity, SignedOp } from '../domain/types'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
+import type { ControlState } from '../domain/control'
 import type { OpsRepository } from './opsRepository'
 import { selectList, selectOpenItems } from '../domain/selectors'
 
@@ -32,6 +33,8 @@ export interface LocalListStoreOptions {
   groupId: string
   meta?: MetaStore
   now?: () => number
+  /** Folds ops with the control state so permissions are enforced (SPEC §5.3). */
+  getControlState?: () => Promise<ControlState | null>
 }
 
 export interface ListItemView {
@@ -61,6 +64,7 @@ export class LocalListStore {
   private readonly groupId: string
   private readonly now: () => number
   private readonly meta: MetaStore | null
+  private readonly getControlState: (() => Promise<ControlState | null>) | null
   private clock: HybridClockState
 
   constructor(options: LocalListStoreOptions) {
@@ -69,6 +73,7 @@ export class LocalListStore {
     this.groupId = options.groupId
     this.now = options.now ?? Date.now
     this.meta = options.meta ?? null
+    this.getControlState = options.getControlState ?? null
     this.clock = createHybridClock(options.device.devicePub, this.now())
   }
 
@@ -152,7 +157,8 @@ export class LocalListStore {
 
   public async loadState(): Promise<GroupState> {
     const ops = await this.repository.getAllOps()
-    return foldOps(ops, this.groupId, this.now()).state
+    const controlState = this.getControlState === null ? null : await this.getControlState()
+    return foldOps(ops, this.groupId, this.now(), controlState).state
   }
 
   // ---- Chat (SPEC §8.8) ----

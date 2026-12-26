@@ -1,26 +1,18 @@
 /**
- * Phase 12: key rotation on member/device removal (SPEC §12).
- *
- * When a `member.remove` or `device.remove` control op is applied locally, the
- * epoch key is rotated: a fresh random 32-byte epoch key is generated, persisted
- * in the app database via `storeEpochKey`, and the four HKDF-derived secrets
- * (`payloadKey`, `roomPassword`, `roomId`, `mailboxTopic`) are re-derived from
- * the new epoch key via `deriveGroupKeyDerivations`. Previously encrypted content
- * can then no longer be decrypted by removed members/devices — they receive
- * nothing new while remaining members keep history.
+ * Key rotation on member/device removal (SPEC §12, Task 4): when a
+ * `member.remove` or `device.remove` control entry is applied, a fresh random
+ * 32-byte epoch key replaces the group's current key and the four HKDF-derived
+ * secrets are re-derived from it. Previously encrypted content can then no
+ * longer be decrypted by removed members/devices.
  */
 
 import type { AppDatabase } from '../data/db'
 import { bytesToHex } from '../lib/hex'
-import {
-  generateEpochKey,
-  deriveGroupKeyDerivations,
-  storeEpochKey,
-} from '../crypto/groupKeys'
+import { generateEpochKey, deriveGroupKeyDerivations, storeEpochKeyForGroup } from '../crypto/groupKeys'
 import type { GroupKeyDerivations } from '../crypto/groupKeys'
 import type { ControlBody, ControlState } from '../domain/control'
 import { applyControl, canApply } from '../domain/control'
-import type { GroupContext } from '../sync/types'
+import type { GroupContext } from './types'
 
 export interface KeyRotationResult {
   /** Raw 32-byte epoch key material (hex) after rotation. */
@@ -49,12 +41,12 @@ export function applyDerivationsToContext(
 }
 
 /**
- * Generate a fresh random 32-byte epoch key and persist it in the app database.
+ * Generate a fresh random 32-byte epoch key and store it for the group.
  * Returns the raw key bytes and the derived group keys.
  */
-export async function rotateEpochKey(database: AppDatabase): Promise<KeyRotationResult> {
+export async function rotateEpochKey(database: AppDatabase, groupId: string): Promise<KeyRotationResult> {
   const newBytes = generateEpochKey()
-  await storeEpochKey(database, newBytes)
+  await storeEpochKeyForGroup(database, groupId, newBytes)
   return {
     newEpochKeyHex: bytesToHex(newBytes),
     derivations: await deriveGroupKeyDerivations(newBytes),
@@ -62,13 +54,14 @@ export async function rotateEpochKey(database: AppDatabase): Promise<KeyRotation
 }
 
 /**
- * Apply a control entry locally, rotating the epoch key when the entry removes a
- * member or device (SPEC §12). Permissions are verified via `canApply` first.
- * Returns the next control state and, when rotated, the new group context with
- * re-derived payload key and mailbox topic.
+ * Apply a control entry locally, rotating the group's epoch key when the entry
+ * removes a member or device (SPEC §12). Permissions are verified via
+ * `canApply` first. Returns the next control state and, when rotated, the new
+ * group context with re-derived secrets.
  */
 export async function applyControlEntry(
   database: AppDatabase,
+  groupId: string,
   state: ControlState,
   signerDevicePub: string,
   entry: ControlBody,
@@ -81,7 +74,7 @@ export async function applyControlEntry(
   if (!triggersRotation(entry)) {
     return { state: nextState, context }
   }
-  const rotation = await rotateEpochKey(database)
+  const rotation = await rotateEpochKey(database, groupId)
   const nextContext = applyDerivationsToContext(context, rotation.derivations)
   return { state: nextState, context: nextContext }
 }
