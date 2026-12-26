@@ -186,7 +186,7 @@ describe('buildDiagnostics', () => {
       persisted: true,
     })
     expect(text).toContain('App-Version: 1.0.0')
-    expect(text).toContain('Commit: abc1234')
+    expect(text).toContain('git-Commit: abc1234')
     expect(text).toContain('Geräte-ID: pub')
     expect(text).toContain('Gruppe: bbbb')
     expect(text).toContain('Epoche: 2')

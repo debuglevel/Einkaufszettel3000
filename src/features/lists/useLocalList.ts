@@ -21,6 +21,12 @@ export interface LocalListController {
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
+  updateItemDetails(
+    itemId: string,
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+  ): Promise<void>
+  renameDevice(name: string): Promise<void>
+  setProfileName(memberId: string, name: string): Promise<void>
   setAtHome(itemId: string, qty: Quantity): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
   getOps(): Promise<SignedOp[]>
@@ -151,6 +157,19 @@ export function useLocalList(): LocalListController {
   )
   const deleteItem = useCallback(
     (itemId: string) => run(async (store) => store.deleteItem(itemId)),
+    [run],
+  )
+  const updateItemDetails = useCallback(
+    (itemId: string, fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string }) =>
+      run(async (store) => store.updateItemDetails(itemId, fields)),
+    [run],
+  )
+  const renameDevice = useCallback(
+    (name: string) => run(async (store) => store.renameDevice(name)),
+    [run],
+  )
+  const setProfileName = useCallback(
+    (memberId: string, name: string) => run(async (store) => store.setProfileName(memberId, name)),
     [run],
   )
 
@@ -314,6 +333,9 @@ export function useLocalList(): LocalListController {
     checkItem,
     undoCheckItem,
     deleteItem,
+    updateItemDetails,
+    renameDevice,
+    setProfileName,
     setAtHome,
     getItemHistory,
     sendChatMessage,

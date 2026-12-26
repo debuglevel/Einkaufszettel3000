@@ -151,22 +151,26 @@
     background-color: color-mix(in srgb, var(--app-primary-soft) 80%, var(--app-primary));
   }
 
-  .btn-ghost {
-    background-color: transparent;
+  .btn-secondary {
+    background-color: var(--app-card);
+    border: 1px solid var(--app-line);
     color: var(--app-ink);
   }
 
-  .btn-ghost:hover {
-    background-color: var(--app-primary-soft);
+  .btn-secondary:hover {
+    background-color: var(--app-canvas);
+    border-color: var(--app-primary);
   }
 
-  .btn-danger-ghost {
-    background-color: transparent;
+  .btn-secondary-danger {
+    background-color: var(--app-card);
+    border: 1px solid var(--app-line);
     color: var(--app-danger);
   }
 
-  .btn-danger-ghost:hover {
-    background-color: color-mix(in srgb, var(--app-danger) 12%, transparent);
+  .btn-secondary-danger:hover {
+    border-color: var(--app-danger);
+    background-color: color-mix(in srgb, var(--app-danger) 8%, var(--app-card));
   }
 
   .card {

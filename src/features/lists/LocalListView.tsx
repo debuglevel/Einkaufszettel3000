@@ -6,8 +6,9 @@ import type { SortMode } from '../../domain/sort'
 import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
 import { visibleListIds, toggleListId, type ListSelection } from '../../domain/listFilter'
+import { toBuyQuantity } from '../../domain/quantity'
 import { parseItemInput } from '../../lib/parseInput'
-import { loadTapBehaviour, saveTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
+import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
 import ListTile from './ListTile'
@@ -25,6 +26,7 @@ export default function LocalListView() {
     checkItem,
     undoCheckItem,
     deleteItem,
+    updateItemDetails,
     setAtHome,
     createList,
     getItemHistory,
@@ -35,7 +37,7 @@ export default function LocalListView() {
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
-  const [sortMode, setSortMode] = useState<SortMode>('category')
+  const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTags, setActiveTags] = useState<string[]>([])
   const [listSelection, setListSelection] = useState<ListSelection>('all')
@@ -133,12 +135,6 @@ export default function LocalListView() {
     [menuItemId, openDetail, handleCheck, deleteItem],
   )
 
-  const toggleTapBehaviour = useCallback(() => {
-    const next: TapBehaviour = tapBehaviour === 'check' ? 'details' : 'check'
-    setTapBehaviour(next)
-    saveTapBehaviour(next)
-  }, [tapBehaviour])
-
   const handleListToggle = useCallback(
     (listId: string) => {
       if (state === null) {
@@ -199,14 +195,6 @@ export default function LocalListView() {
           <button
             type="button"
             className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
-            onClick={toggleTapBehaviour}
-            aria-label={`Tippen: ${tapBehaviour === 'check' ? 'Abhaken' : 'Details'}`}
-          >
-            Tippen: {tapBehaviour === 'check' ? 'Abhaken' : 'Details'}
-          </button>
-          <button
-            type="button"
-            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
             onClick={() => setListFilterOpen((previous) => !previous)}
             aria-label="Listenfilter öffnen"
           >
@@ -215,6 +203,37 @@ export default function LocalListView() {
         </div>
       </header>
 
+      <form
+        className="card p-3"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void handleAdd()
+        }}
+      >
+        <div className="flex gap-2">
+          <input
+            className="field flex-1"
+            value={newItemName}
+            onChange={(event) => setNewItemName(event.target.value)}
+            placeholder="Artikel hinzufügen"
+            aria-label="Artikel hinzufügen"
+          />
+          <select
+            className="field w-auto max-w-28"
+            value={targetListId}
+            onChange={(event) => setTargetListId(event.target.value)}
+            aria-label="Ziel-Liste"
+          >
+            {listIds.map((listId) => (
+              <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
+            ))}
+          </select>
+          <button type="submit" className="btn btn-primary shrink-0">
+            Hinzufügen
+          </button>
+        </div>
+      </form>
+
       <div className="flex flex-wrap items-center gap-2">
         <select
           className="field w-auto"
@@ -222,9 +241,12 @@ export default function LocalListView() {
           onChange={(event) => setSortMode(event.target.value as SortMode)}
           aria-label="Sortierung"
         >
-          <option value="category">Kategorie</option>
-          <option value="A-Z">A–Z</option>
-          <option value="recently-added">Zuletzt hinzugefügt</option>
+          <option value="name-asc">Name A–Z</option>
+          <option value="name-desc">Name Z–A</option>
+          <option value="newest">Am neuesten</option>
+          <option value="oldest">Am ältesten</option>
+          <option value="category-asc">Kategorie A–Z</option>
+          <option value="category-desc">Kategorie Z–A</option>
           <option value="manual">Manuell</option>
         </select>
         <input
@@ -256,7 +278,7 @@ export default function LocalListView() {
         <div className="card p-8 text-center">
           <p aria-hidden="true" className="text-4xl">🛒</p>
           <p className="mt-2 font-semibold">Die Liste ist leer.</p>
-          <p className="text-sm text-ink-muted">Füge unten deinen ersten Artikel hinzu.</p>
+          <p className="text-sm text-ink-muted">Füge oben deinen ersten Artikel hinzu.</p>
         </div>
       ) : null}
       {list !== null && items.length > 0 && displayedItems.length === 0 ? (
@@ -273,8 +295,8 @@ export default function LocalListView() {
             key={item.itemId}
             itemId={item.itemId}
             name={item.name}
-            qtyAmount={item.qty.amount}
-            qtyUnit={item.qty.unit}
+            qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+            qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
             categoryId={item.categoryId}
             onTapCheck={tapBehaviour === 'check'}
             onCheck={(itemId) => void handleCheck(itemId)}
@@ -284,36 +306,6 @@ export default function LocalListView() {
         ))}
       </ul>
 
-      <form
-        className="sticky bottom-24 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur"
-        onSubmit={(event) => {
-          event.preventDefault()
-          void handleAdd()
-        }}
-      >
-        <div className="mx-auto flex w-full max-w-2xl gap-2">
-          <input
-            className="field flex-1"
-            value={newItemName}
-            onChange={(event) => setNewItemName(event.target.value)}
-            placeholder="Artikel hinzufügen"
-            aria-label="Artikel hinzufügen"
-          />
-          <select
-            className="field w-auto max-w-28"
-            value={targetListId}
-            onChange={(event) => setTargetListId(event.target.value)}
-            aria-label="Ziel-Liste"
-          >
-            {listIds.map((listId) => (
-              <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
-            ))}
-          </select>
-          <button type="submit" className="btn btn-primary shrink-0">
-            Hinzufügen
-          </button>
-        </div>
-      </form>
 
       {undoItemId !== null ? (
         <div
@@ -334,6 +326,7 @@ export default function LocalListView() {
       ) : null}
       {detailItem !== undefined ? (
         <ItemDetailView
+          key={detailItem.itemId}
           item={{
             itemId: detailItem.itemId,
             name: detailItem.name,
@@ -343,6 +336,8 @@ export default function LocalListView() {
             listId: detailItem.listId,
             categoryId: detailItem.categoryId,
           }}
+          lists={listIds.map((id) => ({ listId: id, name: state.lists[id]?.name ?? id }))}
+          onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}
           history={detailHistory}
           onClose={closeDetail}
           onCheck={() => void handleCheck(detailItem.itemId)}
@@ -374,17 +369,15 @@ export default function LocalListView() {
               <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
               <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
             </div>
-            {newListName ? null : (
-              <input
-                type="text"
-                className="field mt-2"
-                value={newListName}
-                onChange={(event) => setNewListName(event.target.value)}
-                placeholder="Neue Liste"
-              />
-            )}
+            <input
+              type="text"
+              className="field mt-2"
+              value={newListName}
+              onChange={(event) => setNewListName(event.target.value)}
+              placeholder="Neue Liste"
+            />
             <button type="button" className="btn btn-primary mt-2 w-full" onClick={() => void handleCreateList()}>Neue Liste anlegen</button>
-            <button type="button" className="btn btn-ghost mt-1 w-full" onClick={() => setListFilterOpen(false)}>Schließen</button>
+            <button type="button" className="btn btn-secondary mt-1 w-full" onClick={() => setListFilterOpen(false)}>Schließen</button>
           </div>
         </div>
       ) : null}

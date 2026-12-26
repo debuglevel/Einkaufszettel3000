@@ -578,3 +578,28 @@
 
 ### Not verified
 - Real phone; log readability with many devices (name collisions).
+
+## Various fixes (user feedback TODO section)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- New-list input no longer disappears on the first character (it looked like an auto-submit); it always stays editable until „Neue Liste anlegen“.
+- Default tap action is now „Details öffnen“; the switcher moved from the list header into the Einstellungen tab („Verhalten“ card, applies immediately via the settings event).
+- Gruppe view shows the member/device tree: „Anna (7e3d)“ with the member's devices indented as „Smartphone (3de5)“, the own member marked „(dieser Nutzer)“, the own device „(dieses Gerät)“. Own member and own device rows offer an inline rename (profile.set / device.rename ops).
+- Button design: „Neu verbinden“ and „ein weiteres Gerät von mir hinzufügen“ are secondary (outlined); „Jemanden einladen“ is primary; all ghost buttons were replaced by secondary styles (new `.btn-secondary`, `.btn-secondary-danger`), the ghost styles are removed.
+- Technik: „Commit“ → „git-Commit“ (view + diagnostics).
+- Chat: WhatsApp-style messages — avatar outside the bubble (left, right for own messages), person top-left and device top-right inside the bubble, time bottom-right, and centred date-change bubbles (Heute/Gestern/date). The chat view model carries the author's device name now.
+- TURN form has sample placeholders (openrelay.metered.ca / openrelayproject).
+- „Stk“ is displayed as „Stück“ everywhere (stored unit values unchanged).
+- The overview shows the „noch zu kaufen“ amount (quantity minus „noch zuhause“) instead of the raw Menge.
+- Detail view: Menge, Notiz, Liste and Kategorie are editable (new `item.update`-based store methods `updateItemDetails`, `renameDevice`, `setProfileName`).
+- „Stores“ → „Läden“ (navigation and view).
+- „Artikel hinzufügen“ is placed above the whole overview as its own separated card.
+- Sort options: Name A–Z, Name Z–A, Am neuesten, Am ältesten, Kategorie A–Z, Kategorie Z–A (plus Manuell).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (254/254, 37 files), `npm run build` OK, Playwright suite green (group-join re-run after the last change; full suite 3/3 before it).
+
+### Not verified
+- Real phone; long chat histories with many date changes.

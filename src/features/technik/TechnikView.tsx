@@ -75,7 +75,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
   const lines = [
     'Einkaufszettel3000 Diagnose',
     `App-Version: ${input.appVersion}`,
-    `Commit: ${input.commitHash}`,
+    `git-Commit: ${input.commitHash}`,
     `Geräte-ID: ${input.devicePublicKey ?? 'unbekannt'}`,
     `Gruppe: ${input.group}`,
     `Epoche: ${input.epoch}`,
@@ -299,7 +299,7 @@ export default function TechnikView(): ReactElement {
           <dd data-testid="app-version">{__APP_VERSION__}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Commit</dt>
+          <dt className="shrink-0 font-medium text-ink-muted">git-Commit</dt>
           <dd data-testid="commit-hash">{__COMMIT_HASH__}</dd>
         </div>
       </dl>
@@ -307,7 +307,7 @@ export default function TechnikView(): ReactElement {
       <div className="flex gap-2">
         <button type="button" className="btn btn-soft flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
         <button type="button" className="btn btn-primary flex-1" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
-        <button type="button" className="btn btn-ghost flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>
       {diagnosticsMessage !== null && <p className="text-sm font-semibold text-success" role="status">{diagnosticsMessage}</p>}
 

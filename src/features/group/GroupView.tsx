@@ -21,11 +21,34 @@ const ROLE_LABELS: Record<'owner' | 'admin' | 'member', string> = {
   member: 'Mitglied',
 }
 
+/** Inline name editor for the own member/device rows (user feedback). */
+function RenameInline(props: { initial: string; onSave: (name: string) => void; onCancel: () => void }): ReactElement {
+  const [value, setValue] = useState(props.initial)
+  return (
+    <span className="flex items-center gap-1">
+      <input
+        className="field h-9 w-40 text-sm"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        aria-label="Neuer Name"
+        autoFocus
+      />
+      <button type="button" className="btn btn-secondary min-h-9 px-2 py-1 text-xs" onClick={() => props.onSave(value)}>
+        Speichern
+      </button>
+      <button type="button" className="btn btn-secondary min-h-9 px-2 py-1 text-xs" onClick={props.onCancel}>
+        Abbrechen
+      </button>
+    </span>
+  )
+}
+
 export default function GroupView(): ReactElement {
   const group = useGroup()
   const listController = useLocalList()
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
+  const [renameTarget, setRenameTarget] = useState<string | null>(null)
 
   const copyGroupId = async (): Promise<void> => {
     if (group.groupId === null) return
@@ -94,7 +117,7 @@ export default function GroupView(): ReactElement {
           <p className="text-sm text-ink-muted">
             Es existieren noch Einkaufsdaten aus der Zeit vor den Gruppenschlüsseln. Sie gehören zu keiner Gruppe mehr und können gelöscht werden.
           </p>
-          <button type="button" className="btn btn-danger-ghost self-start" onClick={() => void group.deleteLegacyData()}>
+          <button type="button" className="btn btn-secondary-danger self-start" onClick={() => void group.deleteLegacyData()}>
             Alte Daten löschen
           </button>
         </div>
@@ -117,21 +140,70 @@ export default function GroupView(): ReactElement {
                 </button>
               )}
             </div>
-            <ul className="mt-2 divide-y divide-line">
-              {group.members.map((member) => (
-                <li key={member.memberId} className="flex items-center justify-between py-2">
-                  <span className="font-medium">{member.name ?? 'Unbekannter'}</span>
-                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{ROLE_LABELS[member.role]}</span>
-                </li>
-              ))}
-            </ul>
-            <ul className="mt-2 divide-y divide-line">
-              {group.devices.map((device) => {
-                const isOwn = device.devicePub === group.ownDevicePub
-                const label = `${deviceNameFor(device.devicePub) ?? device.devicePub.slice(0, 4)}${isOwn ? ' (dieses Gerät)' : ''}`
+            <ul className="mt-2 flex flex-col">
+              {group.members.map((member) => {
+                const memberDevices = group.devices.filter((device) => device.memberId === member.memberId)
+                const isOwnMember = memberDevices.some((device) => device.devicePub === group.ownDevicePub)
+                const creationDevice = memberDevices[0]?.devicePub ?? null
+                const profileName = listController.state?.profiles[member.memberId]?.name ?? null
+                const memberLabel = `${profileName ?? member.name ?? 'Unbekannter'} (${shortId(creationDevice)})${isOwnMember ? ' (dieser Nutzer)' : ''}`
                 return (
-                  <li key={device.devicePub} className="py-1.5 text-sm text-ink-muted">
-                    <span className={isOwn ? 'font-semibold text-ink' : undefined}>{label}</span>
+                  <li key={member.memberId} className="py-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{memberLabel}</span>
+                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{ROLE_LABELS[member.role]}</span>
+                      {isOwnMember && renameTarget === `member:${member.memberId}` ? (
+                        <RenameInline
+                          initial={profileName ?? member.name ?? ''}
+                          onSave={(name) => {
+                            void listController.setProfileName(member.memberId, name)
+                            setRenameTarget(null)
+                          }}
+                          onCancel={() => setRenameTarget(null)}
+                        />
+                      ) : (
+                        isOwnMember && (
+                          <button
+                            type="button"
+                            className="text-xs text-ink-muted transition-colors hover:text-ink"
+                            onClick={() => { setRenameTarget(`member:${member.memberId}`) }}
+                          >
+                            Umbenennen
+                          </button>
+                        )
+                      )}
+                    </div>
+                    <ul className="ml-4 mt-1 flex flex-col gap-1">
+                      {memberDevices.map((device) => {
+                        const isOwnDevice = device.devicePub === group.ownDevicePub
+                        const deviceLabel = `${deviceNameFor(device.devicePub) ?? shortId(device.devicePub)}${isOwnDevice ? ' (dieses Gerät)' : ''}`
+                        return (
+                          <li key={device.devicePub} className="flex items-center gap-2 text-sm text-ink-muted">
+                            <span className={isOwnDevice ? 'font-semibold text-ink' : undefined}>{deviceLabel}</span>
+                            {isOwnDevice && renameTarget === `device:${device.devicePub}` ? (
+                              <RenameInline
+                                initial={deviceNameFor(device.devicePub) ?? ''}
+                                onSave={(name) => {
+                                  void listController.renameDevice(name)
+                                  setRenameTarget(null)
+                                }}
+                                onCancel={() => setRenameTarget(null)}
+                              />
+                            ) : (
+                              isOwnDevice && (
+                                <button
+                                  type="button"
+                                  className="text-xs text-ink-muted transition-colors hover:text-ink"
+                                  onClick={() => { setRenameTarget(`device:${device.devicePub}`) }}
+                                >
+                                  Umbenennen
+                                </button>
+                              )
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
                   </li>
                 )
               })}
@@ -143,7 +215,7 @@ export default function GroupView(): ReactElement {
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-secondary"
                 disabled={group.creatingInvite}
                 onClick={() => void group.createInviteLink('device')}
               >
@@ -151,7 +223,7 @@ export default function GroupView(): ReactElement {
               </button>
               <button
                 type="button"
-                className="btn btn-soft"
+                className="btn btn-primary"
                 disabled={group.creatingInvite || !group.canInvitePersons}
                 title={group.canInvitePersons ? undefined : 'Nur Inhaber und Admins können Personen einladen.'}
                 onClick={() => void group.createInviteLink('person')}
@@ -166,7 +238,7 @@ export default function GroupView(): ReactElement {
                 <div className="flex gap-2">
                   <button type="button" className="btn btn-soft flex-1" onClick={() => void copyInviteLink()}>Link kopieren</button>
                   {canShare && (
-                    <button type="button" className="btn btn-ghost flex-1" onClick={() => void shareInviteLink()}>Teilen</button>
+                    <button type="button" className="btn btn-secondary flex-1" onClick={() => void shareInviteLink()}>Teilen</button>
                   )}
                 </div>
                 {copyMessage !== null && <p className="text-sm font-semibold text-success" role="status">{copyMessage}</p>}
@@ -194,7 +266,7 @@ export default function GroupView(): ReactElement {
                     </p>
                     <div className="mt-2 flex gap-2">
                       <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request)}>Annehmen</button>
-                      <button type="button" className="btn btn-danger-ghost flex-1" onClick={() => void group.rejectRequest(request)}>Ablehnen</button>
+                      <button type="button" className="btn btn-secondary-danger flex-1" onClick={() => void group.rejectRequest(request)}>Ablehnen</button>
                     </div>
                   </li>
                 ))}

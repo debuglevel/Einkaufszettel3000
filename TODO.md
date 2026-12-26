@@ -169,29 +169,31 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 - [x] Technik: „Relais“ is called „Relays“.
 - [x] Technik: the Relays values are aligned to the right.
 - [x] Technik: a slightly bigger separator above „App-Version“.
-- [ ] Adding a new list is already submitted when the first character was typed in.
-- [ ] The default action for tapping an item should be "details". move the switcher into the settings tab.
-- [ ] In the Gruppe view, show the users and devices as follows:
+
+## Various
+- [x] Adding a new list is already submitted when the first character was typed in.
+- [x] The default action for tapping an item should be "details". move the switcher into the settings tab.
+- [x] In the Gruppe view, show the users and devices as follows:
 Anna (7e3d)
   Smartphone (3de5)
   Desktop (8de4)
 Harold (8ea1) (dieser Nutzer)
   iPhone (347b)
   iPad (7ed4)
-- [ ] In the Gruppe view, if an entry is "dieses Gerät" oder "dieser Nutzer", you can change the name.
-- [ ] "Neu verbinden" should be a secondy button design.
-- [ ] "ein weiteres Gerät von mit hinzufügen" should be a secondy button design.
-- [ ] "jemanden einladen" should be a primary button design.
-- [ ] "Commit" should be "git-Commit"
-- [ ] change all ghost button designs to secondary button design.
-- [ ] The chat window should basically look like WhatsApp: Avatar left (or right if own) of the chat bubble (but outside). User name on the top left inside the bubble. Device name on the top right inside the bubble. Time on the bottom right inside the bubble. Mark date changes with a chat bubble in the center.
-- [ ] add a sample turn server (Google?) as placeholder.
-- [ ] the "Stk" abbreviation should be "Stück".
-- [ ] the overview should display the amount in "noch zu kaufen" rather than "Menge".
-- [ ] In Detail view, the "Menge", "Notiz", "Kategorie" and "Liste" must be editable.
-- [ ] "Stores" should be "Läden".
-- [ ] "Artikel hinzufügen" should be placed above the whole overview and then separated.
-- [ ] sort by "Name A-Z, "Name Z-A", "am neusten", "am ältesten", "Kategorie A-Z", "Kategorie Z-A".
+- [x] In the Gruppe view, if an entry is "dieses Gerät" oder "dieser Nutzer", you can change the name.
+- [x] "Neu verbinden" should be a secondy button design.
+- [x] "ein weiteres Gerät von mit hinzufügen" should be a secondy button design.
+- [x] "jemanden einladen" should be a primary button design.
+- [x] "Commit" should be "git-Commit"
+- [x] change all ghost button designs to secondary button design.
+- [x] The chat window should basically look like WhatsApp: Avatar left (or right if own) of the chat bubble (but outside). User name on the top left inside the bubble. Device name on the top right inside the bubble. Time on the bottom right inside the bubble. Mark date changes with a chat bubble in the center.
+- [x] add a sample turn server (Google?) as placeholder.
+- [x] the "Stk" abbreviation should be "Stück".
+- [x] the overview should display the amount in "noch zu kaufen" rather than "Menge".
+- [x] In Detail view, the "Menge", "Notiz", "Kategorie" and "Liste" must be editable.
+- [x] "Stores" should be "Läden".
+- [x] "Artikel hinzufügen" should be placed above the whole overview and then separated.
+- [x] sort by "Name A-Z, "Name Z-A", "am neusten", "am ältesten", "Kategorie A-Z", "Kategorie Z-A".
 
 ## Activity log with human-readable lines (user feedback)
 

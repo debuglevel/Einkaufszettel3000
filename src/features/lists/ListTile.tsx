@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react'
 import type { ReactElement } from 'react'
 import { useLongPress } from './useLongPress'
 import { categoryVisual } from '../../ui/categoryVisual'
+import { unitDisplay } from '../../domain/types'
 
 export interface ListTileProps {
   itemId: string
@@ -58,7 +59,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
       onPointerLeave={longPress.onPointerLeave}
       onPointerCancel={longPress.onPointerCancel}
       onClick={handleTap}
-      aria-label={`${name}, ${qtyAmount} ${qtyUnit}`}
+      aria-label={`${name}, ${qtyAmount} ${unitDisplay(qtyUnit)}`}
     >
       <span
         aria-hidden="true"
@@ -69,7 +70,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
         <span aria-hidden="true" className="text-lg leading-none">{visual.emoji}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{name}</span>
-          <span className="block text-sm text-ink-muted">{qtyAmount} {qtyUnit}</span>
+          <span className="block text-sm text-ink-muted">{qtyAmount} {unitDisplay(qtyUnit)}</span>
         </span>
         <button
           type="button"

@@ -18,6 +18,19 @@ function MessageAvatar({ avatar }: { avatar: string | null }): ReactElement {
   return <img className={`${AVATAR_CLASS} object-cover`} src={spec.dataUrl} alt="" width={32} height={32} />
 }
 
+/** Date label for the chat separator (user feedback: WhatsApp-style date bubbles). */
+function dateLabel(createdAtMs: number, nowMs: number): string {
+  const message = new Date(createdAtMs)
+  message.setHours(0, 0, 0, 0)
+  const today = new Date(nowMs)
+  today.setHours(0, 0, 0, 0)
+  const dayMs = 24 * 60 * 60 * 1000
+  const diffDays = Math.round((today.getTime() - message.getTime()) / dayMs)
+  if (diffDays === 0) return 'Heute'
+  if (diffDays === 1) return 'Gestern'
+  return message.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
 export interface ChatViewProps {
   chat: UseChatResult
 }
@@ -56,6 +69,8 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
     }
   }, [draft, sendMessage])
 
+  let previousDateLabel: string | null = null
+
   return (
     <div className="flex flex-col gap-3">
       <header>
@@ -66,24 +81,33 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
         {messages.map((message) => {
           const own = message.authorDevicePub === devicePub
           const notSent = pendingMessageIds.has(message.messageId)
+          const dateLabelForMessage = dateLabel(message.createdAtMs, Date.now())
+          const showDateSeparator = dateLabelForMessage !== previousDateLabel
+          previousDateLabel = dateLabelForMessage
 
           return (
-            <div key={message.messageId} className={`flex flex-col ${own ? 'items-end' : 'items-start'}`}>
-              <div className="flex items-center gap-2 text-xs text-ink-muted">
+            <div key={message.messageId}>
+              {showDateSeparator && (
+                <div className="my-2 flex justify-center">
+                  <span className="rounded-full bg-canvas px-3 py-1 text-xs text-ink-muted">{dateLabelForMessage}</span>
+                </div>
+              )}
+              <div className={`flex gap-2 ${own ? 'flex-row-reverse' : ''}`}>
                 <MessageAvatar avatar={message.authorAvatar} />
-                <span className="font-semibold text-ink">{message.authorName}</span>
-                <span>
-                  {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
-                </span>
+                <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${own ? 'rounded-tr-sm bg-primary-button text-white' : 'rounded-tl-sm border border-line bg-canvas'}`}>
+                  <div className={`flex items-baseline justify-between gap-3 text-xs ${own ? 'text-white/80' : 'text-ink-muted'}`}>
+                    <span className="font-semibold">{message.authorName}</span>
+                    <span>{message.authorDeviceName ?? message.authorDevicePub.slice(0, 4)}</span>
+                  </div>
+                  <p className="mt-1 break-words">{message.text}</p>
+                  <div className={`mt-1 flex justify-end gap-2 text-[0.65rem] ${own ? 'text-white/80' : 'text-ink-muted'}`}>
+                    {notSent && <span>noch nicht gesendet</span>}
+                    <span>
+                      {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <p
-                className={`mt-1 max-w-[85%] rounded-2xl px-3 py-2 ${
-                  own ? 'rounded-br-sm bg-primary-button text-white' : 'border border-line bg-canvas'
-                }`}
-              >
-                {message.text}
-              </p>
-              {notSent && <span className="text-xs text-ink-muted">· noch nicht gesendet</span>}
             </div>
           )
         })}

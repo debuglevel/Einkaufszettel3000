@@ -40,6 +40,7 @@ export interface ChatMessageViewModel {
   text: string
   authorDevicePub: string
   authorName: string
+  authorDeviceName: string | null
   authorAvatar: string | null
   createdAtMs: number
   hlc: string
@@ -76,6 +77,7 @@ export function selectChatMessages(state: GroupState): ChatMessageViewModel[] {
       text,
       authorDevicePub,
       authorName,
+      authorDeviceName: state.deviceNames[authorDevicePub] ?? null,
       authorAvatar,
       createdAtMs,
       hlc,

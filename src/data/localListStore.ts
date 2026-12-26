@@ -299,6 +299,29 @@ export class LocalListStore {
   }
 
   /** Set the "noch zuhause" quantity of an item (SPEC §8.3/§8.4). */
+  /** Updates editable item details (SPEC §8.5, user feedback): name, qty, note, category, list. */
+  public async updateItemDetails(
+    itemId: string,
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+  ): Promise<void> {
+    if (Object.keys(fields).length === 0) return
+    await this.appendOp('item.update', { itemId, fields })
+  }
+
+  /** Renames this device (SPEC §5.3: device.rename is valid for own devices). */
+  public async renameDevice(name: string): Promise<void> {
+    const trimmed = name.trim()
+    if (trimmed === '') return
+    await this.appendOp('device.rename', { devicePub: this.device.devicePub, name: trimmed })
+  }
+
+  /** Sets this member's profile name (SPEC §5.3: profile.set for the own member). */
+  public async setProfileName(memberId: string, name: string): Promise<void> {
+    const trimmed = name.trim()
+    if (trimmed === '') return
+    await this.appendOp('profile.set', { memberId, name: trimmed })
+  }
+
   public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
     await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
   }

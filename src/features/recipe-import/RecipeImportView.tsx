@@ -146,7 +146,7 @@ export default function RecipeImportView() {
         </div>
       ) : null}
       <div className="flex gap-2">
-        <button type="button" className="btn btn-ghost flex-1" onClick={() => void loadRecipe()}>Prüfen</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void loadRecipe()}>Prüfen</button>
       </div>
     </section>
   )

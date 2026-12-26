@@ -18,7 +18,7 @@ const NAV_ITEMS: ReadonlyArray<{ id: Tab; label: string; icon: string }> = [
   { id: 'chat', label: 'Chat', icon: '💬' },
   { id: 'gruppe', label: 'Gruppe', icon: '👥' },
   { id: 'technik', label: 'Technik', icon: '🔧' },
-  { id: 'stores', label: 'Stores', icon: '🏪' },
+  { id: 'stores', label: 'Läden', icon: '🏪' },
   { id: 'rezept', label: 'Rezept', icon: '📖' },
   { id: 'mehr', label: 'Mehr', icon: '⚙️' },
 ]

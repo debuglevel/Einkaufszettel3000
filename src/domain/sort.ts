@@ -1,5 +1,12 @@
 /** Sort modes for the item overview (SPEC §8.4). */
-export type SortMode = 'category' | 'A-Z' | 'recently-added' | 'manual'
+export type SortMode =
+  | 'category-asc'
+  | 'category-desc'
+  | 'name-asc'
+  | 'name-desc'
+  | 'newest'
+  | 'oldest'
+  | 'manual'
 
 /** Minimal shape required for sorting; extra fields are preserved. */
 export interface SortableItem {
@@ -11,34 +18,43 @@ export interface SortableItem {
   lastHlc?: string
 }
 
+function byName(a: { name: string }, b: { name: string }): number {
+  return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+}
+
 /** Sort items by the given mode.
- *  - `category`   — by categoryId ascending, then name (A–Z within a category).
- *  - `A-Z`        — by name alphabetically (case‑insensitive).
- *  - `recently-added` — newest first (lastHlc, then createdHlc).
- *  - `manual`     — keep the given order.
+ *  - `category-asc` / `category-desc` — by categoryId, name A–Z within a category.
+ *  - `name-asc` / `name-desc` — by name alphabetically (case-insensitive).
+ *  - `newest` — newest first (lastHlc, then createdHlc); `oldest` — reversed.
+ *  - `manual` — keep the given order.
  */
-export function sortItems<T extends SortableItem>(items: T[], mode: SortMode = 'category'): T[] {
+export function sortItems<T extends SortableItem>(items: T[], mode: SortMode = 'category-asc'): T[] {
   const sorted = [...items]
 
   switch (mode) {
-    case 'category': {
+    case 'category-asc':
+    case 'category-desc': {
+      const direction = mode === 'category-desc' ? -1 : 1
       sorted.sort((a, b) => {
-        if (a.categoryId !== b.categoryId) return a.categoryId.localeCompare(b.categoryId)
-        return a.name.localeCompare(b.name)
+        if (a.categoryId !== b.categoryId) return direction * a.categoryId.localeCompare(b.categoryId)
+        return byName(a, b)
       })
       break
     }
-    case 'A-Z': {
-      sorted.sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()))
+    case 'name-asc':
+    case 'name-desc': {
+      const direction = mode === 'name-desc' ? -1 : 1
+      sorted.sort((a, b) => direction * byName(a, b))
       break
     }
-    case 'recently-added': {
+    case 'newest':
+    case 'oldest': {
+      const direction = mode === 'oldest' ? -1 : 1
       sorted.sort((a, b) => {
         const lastA = a.lastHlc ?? a.createdHlc
         const lastB = b.lastHlc ?? b.createdHlc
-        // newer first: larger HLC first
-        if (lastA !== lastB) return lastB.localeCompare(lastA)
-        return a.itemId.localeCompare(b.itemId)
+        if (lastA !== lastB) return direction * lastB.localeCompare(lastA)
+        return direction * a.itemId.localeCompare(b.itemId)
       })
       break
     }

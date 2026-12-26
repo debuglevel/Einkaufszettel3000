@@ -21,17 +21,17 @@ export default function ItemMenu({ itemName, onSelect, onClose }: ItemMenuProps)
       <div className="mx-auto mb-0 w-full max-w-2xl rounded-t-3xl bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-xl">
         <button
           type="button"
-          className="btn btn-ghost w-full justify-start"
+          className="btn btn-secondary w-full justify-start"
           onClick={() => onSelect('details')}
         >Details</button>
         <button
           type="button"
-          className="btn btn-ghost w-full justify-start"
+          className="btn btn-secondary w-full justify-start"
           onClick={() => onSelect('abcheck')}
         >Abhaken</button>
         <button
           type="button"
-          className="btn btn-danger-ghost w-full justify-start"
+          className="btn btn-secondary-danger w-full justify-start"
           onClick={() => onSelect('delete')}
         >Löschen</button>
         <button type="button" className="btn btn-soft mt-2 w-full" onClick={onClose}>Schließen</button>

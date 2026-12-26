@@ -24,7 +24,7 @@ export function targetListKey(): string {
   return `einkaufszettel3000.${channel}.targetList`
 }
 
-/** Load the tap behaviour; defaults to 'check'. */
+/** Load the tap behaviour; defaults to 'details' (user feedback). */
 export function loadTapBehaviour(): TapBehaviour {
   try {
     const stored = localStorage.getItem(tapBehaviourKey())
@@ -34,7 +34,7 @@ export function loadTapBehaviour(): TapBehaviour {
   } catch {
     // localStorage may be unavailable
   }
-  return 'check'
+  return 'details'
 }
 
 /** Save the tap behaviour and notify listeners. */

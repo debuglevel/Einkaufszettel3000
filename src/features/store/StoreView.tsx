@@ -37,7 +37,7 @@ export default function StoreView() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-bold">Stores</h2>
+      <h2 className="text-lg font-bold">Läden</h2>
       <dl className="card divide-y divide-line px-4">
         {chainList.map((chain) => (
           <div key={chain.id} className="flex items-baseline justify-between gap-4 py-2">
