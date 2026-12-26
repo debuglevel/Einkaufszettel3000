@@ -36,9 +36,9 @@ export function persistStateLabel(persisted: boolean | null): string {
   return persisted ? 'ja' : 'nein'
 }
 
-/** Shortened device public key for display (never a secret, SPEC §8.9). */
+/** Shortened device public key for display: 4 characters, no ellipsis (SPEC §8.9). */
 export function shortDeviceKey(devicePub: string | null): string {
-  return devicePub === null ? 'unbekannt' : devicePub.slice(0, 8) + '…'
+  return devicePub === null ? 'unbekannt' : devicePub.slice(0, 4)
 }
 
 export function peerLabel(devicePub: string | null, deviceName: string | null): string {
@@ -64,7 +64,7 @@ export interface DiagnosticsInput {
 /** Diagnostic report for the clipboard; contains no secrets (SPEC §8.9). */
 export function buildDiagnostics(input: DiagnosticsInput): string {
   const connectedDevices = [
-    `Dieses Gerät: ${shortDeviceKey(input.devicePublicKey)}`,
+    `${shortDeviceKey(input.devicePublicKey)} (dieses Gerät)`,
     ...input.status.peerDevices.map((peer) =>
       `Verbunden: ${peerLabel(peer.devicePub, peer.devicePub === null ? null : input.deviceNames[peer.devicePub] ?? null)}`),
   ]
@@ -75,7 +75,7 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     `Geräteschlüssel: ${input.devicePublicKey ?? 'unbekannt'}`,
     `Gruppe: ${input.group}`,
     `Epoche: ${input.epoch}`,
-    `Verbundene Geräte: ${input.status.peers + 1} (inkl. dieses Geräts)`,
+    `Verbundene Geräte: ${input.status.peers + 1}`,
     ...connectedDevices,
     `Verbindungsweg: ${input.status.path ?? 'unbekannt'}`,
     `Relais: ${input.status.relayStates.length === 0
@@ -167,11 +167,11 @@ export default function TechnikView(): ReactElement {
       <h2 className={styles.technikTitle}>Technik</h2>
       <dl className={styles.technikList}>
         <div>
-          <dt>Verbundene Geräte (inkl. dieses Geräts)</dt>
+          <dt>Verbundene Geräte</dt>
           <dd>
             <span data-testid="peer-count">{status.peers + 1}</span>
             <span className={styles.peerList} data-testid="peer-list">
-              <span className={styles.peerRow}>Dieses Gerät ({shortDeviceKey(devicePub)})</span>
+              <span className={styles.peerRow}>{shortDeviceKey(devicePub)} (dieses Gerät)</span>
               {status.peerDevices.map((peer) => (
                 <span key={peer.peerId} className={styles.peerRow}>
                   {peerLabel(peer.devicePub, peer.devicePub === null ? null : controller.state?.deviceNames[peer.devicePub] ?? null)}

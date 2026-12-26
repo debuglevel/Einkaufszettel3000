@@ -94,7 +94,7 @@ export default function GroupView(): ReactElement {
             <ul className={styles.memberList}>
               {group.devices.map((device) => (
                 <li key={device.devicePub} className={styles.deviceRow}>
-                  <span>{deviceNameFor(device.devicePub) ?? `${device.devicePub.slice(0, 8)}…`}</span>
+                  <span>{deviceNameFor(device.devicePub) ?? device.devicePub.slice(0, 4)}</span>
                 </li>
               ))}
             </ul>

@@ -45,9 +45,9 @@ test('two contexts show one peer and a real last sync time', async ({ browser })
   // Each side lists itself and the other device by its shortened key.
   const keyA = await pageA.getByTestId('device-key').textContent()
   const keyB = await pageB.getByTestId('device-key').textContent()
-  await expect(pageA.getByTestId('peer-list')).toContainText('Dieses Gerät')
+  await expect(pageA.getByTestId('peer-list')).toContainText('(dieses Gerät)')
   await expect(pageA.getByTestId('peer-list')).toContainText(keyB ?? '')
-  await expect(pageB.getByTestId('peer-list')).toContainText('Dieses Gerät')
+  await expect(pageB.getByTestId('peer-list')).toContainText('(dieses Gerät)')
   await expect(pageB.getByTestId('peer-list')).toContainText(keyA ?? '')
 
   // The initial history exchange is a real data exchange, so a time appears.
