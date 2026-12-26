@@ -47,7 +47,8 @@ describe('JoinView', () => {
 
   it('shows the confirmation code and pending text while waiting (SPEC §7.2)', () => {
     render(<JoinView {...createProps({ phase: 'pending', confirmationCode: 'AB12' })} />)
-    expect(screen.getByText('Bestätigungscode: AB12')).toBeDefined()
+    expect(screen.getByText('Bestätigungscode')).toBeDefined()
+    expect(screen.getByText('AB12')).toBeDefined()
     expect(
       screen.getByText('Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen.'),
     ).toBeDefined()

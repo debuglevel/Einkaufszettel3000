@@ -13,7 +13,6 @@ import type { ReactElement } from 'react'
 import { getSyncStatus, reconnectSync, subscribeSyncStatus, syncNow } from '../../sync/syncController'
 import type { LiveSyncStatus, RelaySocketState } from '../../sync/liveSync'
 import { useLocalList } from '../lists/useLocalList'
-import styles from './technik.module.css'
 
 const RELAY_STATE_LABELS: Record<RelaySocketState, string> = {
   connecting: 'verbindet',
@@ -163,93 +162,93 @@ export default function TechnikView(): ReactElement {
   }, [devicePub, controller, status, opsCount, dbRows, pendingOps, usageBytes, persisted])
 
   return (
-    <section className={styles.technikSection}>
-      <h2 className={styles.technikTitle}>Technik</h2>
-      <dl className={styles.technikList}>
-        <div>
-          <dt>Verbundene Geräte</dt>
-          <dd>
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-bold">Technik</h2>
+      <dl className="card divide-y divide-line px-4">
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Verbundene Geräte</dt>
+          <dd className="text-right">
             <span data-testid="peer-count">{status.peers + 1}</span>
-            <span className={styles.peerList} data-testid="peer-list">
-              <span className={styles.peerRow}>{shortDeviceKey(devicePub)} (dieses Gerät)</span>
+            <span className="mt-1 block" data-testid="peer-list">
+              <span className="block break-all">{shortDeviceKey(devicePub)} (dieses Gerät)</span>
               {status.peerDevices.map((peer) => (
-                <span key={peer.peerId} className={styles.peerRow}>
+                <span key={peer.peerId} className="block break-all">
                   {peerLabel(peer.devicePub, peer.devicePub === null ? null : controller.state?.deviceNames[peer.devicePub] ?? null)}
                 </span>
               ))}
             </span>
           </dd>
         </div>
-        <div>
-          <dt>Verbindungsweg</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Verbindungsweg</dt>
           <dd data-testid="connection-path">{status.path ?? 'unbekannt'}</dd>
         </div>
-        <div>
-          <dt>Relais</dt>
-          <dd data-testid="relay-states">
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Relais</dt>
+          <dd className="text-left" data-testid="relay-states">
             {status.relayStates.length === 0
               ? 'keine'
               : status.relayStates.map((relay) => (
-                <span key={relay.url} className={styles.relayRow}>
+                <span key={relay.url} className="block break-all">
                   {relay.url}: {RELAY_STATE_LABELS[relay.state]}
                 </span>
               ))}
           </dd>
         </div>
-        <div>
-          <dt>Letzte Synchronisierung</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Letzte Synchronisierung</dt>
           <dd data-testid="last-sync">{formatLastSync(status.lastSyncAt)}</dd>
         </div>
-        <div>
-          <dt>Geräteschlüssel</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Geräteschlüssel</dt>
           <dd data-testid="device-key">{shortDeviceKey(devicePub)}</dd>
         </div>
-        <div>
-          <dt>Gruppe</dt>
-          <dd>temporär (Standardgruppe)</dd>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Gruppe</dt>
+          <dd className="text-right">temporär (Standardgruppe)</dd>
         </div>
-        <div>
-          <dt>Epoche</dt>
-          <dd>–</dd>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Epoche</dt>
+          <dd className="text-right">–</dd>
         </div>
-        <div>
-          <dt>Ops insgesamt</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Ops insgesamt</dt>
           <dd data-testid="ops-total">{dbRows}</dd>
         </div>
         {Object.entries(opsCount).map(([type, count]) => (
           <div key={type}>
-            <dt>Op {type}</dt>
-            <dd>{count}</dd>
+            <dt className="shrink-0 font-medium text-ink-muted">Op {type}</dt>
+            <dd className="text-right">{count}</dd>
           </div>
         ))}
-        <div>
-          <dt>Offene Chat-Vorgänge</dt>
-          <dd>{pendingOps}</dd>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Offene Chat-Vorgänge</dt>
+          <dd className="text-right">{pendingOps}</dd>
         </div>
-        <div>
-          <dt>Datenbankgröße</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Datenbankgröße</dt>
           <dd data-testid="db-size">{formatBytes(usageBytes)} ({dbRows} Zeilen)</dd>
         </div>
-        <div>
-          <dt>Persistenter Speicher</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Persistenter Speicher</dt>
           <dd data-testid="persist-state">{persistStateLabel(persisted)}</dd>
         </div>
-        <div>
-          <dt>App-Version</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">App-Version</dt>
           <dd data-testid="app-version">{__APP_VERSION__}</dd>
         </div>
-        <div>
-          <dt>Commit</dt>
+        <div className="flex items-baseline justify-between gap-4 py-2">
+          <dt className="shrink-0 font-medium text-ink-muted">Commit</dt>
           <dd data-testid="commit-hash">{__COMMIT_HASH__}</dd>
         </div>
       </dl>
-      {status.error !== null && <p role="alert">{status.error}</p>}
-      <div className={styles.technikButtons}>
-        <button type="button" onClick={() => void reconnectSync()}>Neu verbinden</button>
-        <button type="button" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
-        <button type="button" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
+      {status.error !== null && <p className="font-semibold text-danger" role="alert">{status.error}</p>}
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-soft flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
+        <button type="button" className="btn btn-primary flex-1" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
+        <button type="button" className="btn btn-ghost flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>
-      {diagnosticsMessage !== null && <p role="status">{diagnosticsMessage}</p>}
+      {diagnosticsMessage !== null && <p className="text-sm font-semibold text-success" role="status">{diagnosticsMessage}</p>}
     </section>
   )
 }

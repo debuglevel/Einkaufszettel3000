@@ -10,16 +10,6 @@ interface ImportMeta {
 declare const __APP_VERSION__: string
 declare const __COMMIT_HASH__: string
 
-declare module '*.module.css' {
-  const classes: Record<string, string>
-  export default classes
-}
-
-declare module '*.css' {
-  const classes: Record<string, string>
-  export default classes
-}
-
 /*
  * The `qrcode` package (SPEC §2) ships without its own type definitions and
  * `@types/qrcode` is not a dependency; declare the small API surface used by

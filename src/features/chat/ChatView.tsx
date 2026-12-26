@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
-import styles from './chat.module.css'
 import type { UseChatResult } from './useChat'
 import { parseAvatar } from '../../domain/avatar'
 
+const AVATAR_CLASS = 'inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft text-base'
+
 function MessageAvatar({ avatar }: { avatar: string | null }): ReactElement {
   if (avatar === null) {
-    return <span className={styles.avatar}>🙂</span>
+    return <span className={AVATAR_CLASS}>🙂</span>
   }
   const spec = parseAvatar(avatar)
   if (spec === null) {
-    return <span className={styles.avatar}>❔</span>
+    return <span className={AVATAR_CLASS}>❔</span>
   }
   if (spec.kind === 'emoji') {
-    return <span className={styles.avatar} style={{ backgroundColor: spec.color }}>{spec.emoji}</span>
+    return <span className={AVATAR_CLASS} style={{ backgroundColor: spec.color }}>{spec.emoji}</span>
   }
-  return <img className={styles.avatar} src={spec.dataUrl} alt="" width={16} height={16} />
+  return <img className={`${AVATAR_CLASS} object-cover`} src={spec.dataUrl} alt="" width={32} height={32} />
 }
 
 export interface ChatViewProps {
@@ -56,49 +57,56 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
   }, [draft, sendMessage])
 
   return (
-    <div className={styles.root}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Chat</h1>
+    <div className="flex flex-col gap-3">
+      <header>
+        <h1 className="text-lg font-bold">Chat</h1>
       </header>
 
-      <section className={styles.messageList}>
+      <section className="card flex min-h-64 flex-col gap-3 p-3">
         {messages.map((message) => {
           const own = message.authorDevicePub === devicePub
           const notSent = pendingMessageIds.has(message.messageId)
 
           return (
-            <div
-              key={message.messageId}
-              className={own ? `${styles.message} ${styles.own}` : `${styles.message} ${styles.other}`}
-            >
-              <div className={styles.author}>
+            <div key={message.messageId} className={`flex flex-col ${own ? 'items-end' : 'items-start'}`}>
+              <div className="flex items-center gap-2 text-xs text-ink-muted">
                 <MessageAvatar avatar={message.authorAvatar} />
-                <span>{message.authorName}</span>
+                <span className="font-semibold text-ink">{message.authorName}</span>
+                <span>
+                  {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+                </span>
               </div>
-              <p className={styles.bubble}>{message.text}</p>
-              {notSent && (
-                <span className={styles.sentStatus}>· noch nicht gesendet</span>
-              )}
-              <span className={styles.time}>
-                {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
-              </span>
+              <p
+                className={`mt-1 max-w-[85%] rounded-2xl px-3 py-2 ${
+                  own ? 'rounded-br-sm bg-primary-button text-white' : 'border border-line bg-canvas'
+                }`}
+              >
+                {message.text}
+              </p>
+              {notSent && <span className="text-xs text-ink-muted">· noch nicht gesendet</span>}
             </div>
           )
         })}
-        {messages.length === 0 ? <p className={styles.empty}>Noch keine Nachrichten.</p> : null}
+        {messages.length === 0 ? (
+          <div className="m-auto py-8 text-center">
+            <p aria-hidden="true" className="text-4xl">💬</p>
+            <p className="mt-2 font-semibold">Noch keine Nachrichten.</p>
+            <p className="text-sm text-ink-muted">Schicke die erste Nachricht an deine Gruppe.</p>
+          </div>
+        ) : null}
       </section>
 
-      <div className={styles.inputArea}>
+      <div className="flex gap-2">
         <input
           ref={inputRef}
-          className={styles.input}
+          className="field flex-1"
           value={draft}
           onChange={handleInputChange}
           placeholder="Neue Nachricht…"
           aria-label="Nachricht eingeben"
         />
         <button
-          className={styles.sendButton}
+          className="btn btn-primary shrink-0"
           onClick={handleSend}
           disabled={sending || draft.trim() === ''}
           aria-label="Nachricht senden"
@@ -107,7 +115,7 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
         </button>
       </div>
 
-      {sendError ? <p className={styles.error}>{sendError}</p> : null}
+      {sendError ? <p className="font-semibold text-danger">{sendError}</p> : null}
     </div>
   )
 }

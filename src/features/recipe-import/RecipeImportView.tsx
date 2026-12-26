@@ -8,7 +8,6 @@ import { useCallback, useState } from 'react'
 import { useLocalList } from '../lists/useLocalList'
 import { parseRecipe, parseIngredientText, isAllowedLink } from '../../lib/recipeImport'
 import type { ParsedIngredient, ParsedRecipe } from '../../lib/recipeImport'
-import styles from './recipe.module.css'
 
 interface ReviewItem extends ParsedIngredient {
   checked: boolean
@@ -85,10 +84,11 @@ export default function RecipeImportView() {
   }
 
   return (
-    <section className={styles.recipeSection}>
-      <h2 className={styles.recipeTitle}>Rezept importieren</h2>
-      <div className={styles.recipeList}>
+    <section className="flex flex-col gap-4">
+      <h2 className="text-lg font-bold">Rezept importieren</h2>
+      <div className="card flex flex-col gap-2 p-4">
         <select
+          className="field"
           value={inputMode}
           onChange={(event) => setInputMode(event.target.value as 'url' | 'html' | 'text')}
           aria-label="Importierungsquelle"
@@ -100,37 +100,41 @@ export default function RecipeImportView() {
         {inputMode === 'url' ? (
           <input
             type="text"
+            className="field"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://…"
             aria-label="Rezept-URL"
           />
         ) : inputMode === 'html' ? (
-          <textarea value={html} onChange={(event) => setHtml(event.target.value)} aria-label="HTML" />
+          <textarea className="field min-h-32 py-2" value={html} onChange={(event) => setHtml(event.target.value)} aria-label="HTML" />
         ) : (
-          <textarea value={text} onChange={(event) => setText(event.target.value)} aria-label="Zutaten" />
+          <textarea className="field min-h-32 py-2" value={text} onChange={(event) => setText(event.target.value)} aria-label="Zutaten" />
         )}
-        <button type="button" onClick={() => void loadRecipe()}>Parsen</button>
+        <button type="button" className="btn btn-primary" onClick={() => void loadRecipe()}>Parsen</button>
       </div>
       {recipe !== null ? (
-        <div>
-          <p>{recipe.title}{recipe.servings !== undefined ? ` (Portionen: ${recipe.servings})` : ''}</p>
+        <div className="card flex flex-col gap-2 p-4">
+          <p className="font-semibold">{recipe.title}{recipe.servings !== undefined ? ` (Portionen: ${recipe.servings})` : ''}</p>
           {recipe.ingredients.map((_, index) => {
             const item = reviewItems[index]
             return (
-              <div key={index} className={styles.recipeItem}>
-                <input type="checkbox" checked={item.checked} onChange={() => toggleItem(index)} />
+              <div key={index} className="flex items-center gap-2">
+                <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={item.checked} onChange={() => toggleItem(index)} />
                 <input
+                  className="field min-w-0 flex-[2]"
                   value={item.name}
                   onChange={(event) => updateItemField(index, 'name', event.target.value)}
                   aria-label={`Name ${index + 1}`}
                 />
                 <input
+                  className="field w-16 shrink-0 text-center"
                   value={item.amount !== undefined ? String(item.amount) : ''}
                   onChange={(event) => updateItemField(index, 'amount', event.target.value)}
                   aria-label={`Menge ${index + 1}`}
                 />
                 <input
+                  className="field w-16 shrink-0"
                   value={item.unit ?? ''}
                   onChange={(event) => updateItemField(index, 'unit', event.target.value)}
                   aria-label={`Einheit ${index + 1}`}
@@ -138,11 +142,11 @@ export default function RecipeImportView() {
               </div>
             )
           })}
-          <button type="button" onClick={() => void importSelected()}>Übernehmen</button>
+          <button type="button" className="btn btn-primary" onClick={() => void importSelected()}>Übernehmen</button>
         </div>
       ) : null}
-      <div className={styles.recipeButtons}>
-        <button type="button" onClick={() => void loadRecipe()}>Prüfen</button>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-ghost flex-1" onClick={() => void loadRecipe()}>Prüfen</button>
       </div>
     </section>
   )

@@ -11,7 +11,6 @@ import type { ReactElement } from 'react'
 import QRCode from 'qrcode'
 import { useGroup } from './useGroup'
 import { useLocalList } from '../lists/useLocalList'
-import styles from './group.module.css'
 import SyncCard from './SyncCard'
 
 const ROLE_LABELS: Record<'owner' | 'admin' | 'member', string> = {
@@ -72,40 +71,40 @@ export default function GroupView(): ReactElement {
     listController.state?.deviceNames[devicePub] ?? null
 
   return (
-    <section className={styles.groupSection} aria-label="Gruppe">
-      <h2 className={styles.groupTitle}>Gruppe</h2>
+    <section className="flex flex-col gap-4" aria-label="Gruppe">
+      <h2 className="text-lg font-bold">Gruppe</h2>
       <SyncCard />
-      {group.error !== null && <p className={styles.errorMessage} role="alert">{group.error}</p>}
-      {group.statusMessage !== null && <p className={styles.statusMessage} role="status">{group.statusMessage}</p>}
+      {group.error !== null && <p className="font-semibold text-danger" role="alert">{group.error}</p>}
+      {group.statusMessage !== null && <p className="text-sm font-semibold text-success" role="status">{group.statusMessage}</p>}
       {group.loading ? (
-        <p className={styles.sectionTitle}>Lädt …</p>
+        <p className="text-sm text-ink-muted">Lädt …</p>
       ) : (
         <>
-          <div className={styles.groupCard}>
-            <span className={styles.sectionTitle}>{group.groupName ?? 'Gruppe'}</span>
-            <ul className={styles.memberList}>
+          <div className="card p-4">
+            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Mitglieder</span>
+            <ul className="mt-2 divide-y divide-line">
               {group.members.map((member) => (
-                <li key={member.memberId} className={styles.memberRow}>
-                  <span className={styles.memberName}>{member.name ?? 'Unbekannter'}</span>
-                  <span className={styles.memberRole}>{ROLE_LABELS[member.role]}</span>
+                <li key={member.memberId} className="flex items-center justify-between py-2">
+                  <span className="font-medium">{member.name ?? 'Unbekannter'}</span>
+                  <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{ROLE_LABELS[member.role]}</span>
                 </li>
               ))}
             </ul>
-            <ul className={styles.memberList}>
+            <ul className="mt-2 divide-y divide-line">
               {group.devices.map((device) => (
-                <li key={device.devicePub} className={styles.deviceRow}>
+                <li key={device.devicePub} className="py-1.5 text-sm text-ink-muted">
                   <span>{deviceNameFor(device.devicePub) ?? device.devicePub.slice(0, 4)}</span>
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className={styles.groupCard}>
-            <span className={styles.sectionTitle}>Teilen</span>
-            <div className={styles.inviteButtons}>
+          <div className="card p-4">
+            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Teilen</span>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
               <button
                 type="button"
-                className={styles.inviteButton}
+                className="btn btn-primary"
                 disabled={group.creatingInvite}
                 onClick={() => void group.createInviteLink('device')}
               >
@@ -113,7 +112,7 @@ export default function GroupView(): ReactElement {
               </button>
               <button
                 type="button"
-                className={styles.inviteButton}
+                className="btn btn-soft"
                 disabled={group.creatingInvite || !group.canInvitePersons}
                 title={group.canInvitePersons ? undefined : 'Nur Inhaber und Admins können Personen einladen.'}
                 onClick={() => void group.createInviteLink('person')}
@@ -122,37 +121,37 @@ export default function GroupView(): ReactElement {
               </button>
             </div>
             {group.invite !== null && (
-              <div className={styles.groupCard}>
-                {qrDataUrl !== null && <img className={styles.qrImage} src={qrDataUrl} alt="Einladungs-QR-Code" width={220} height={220} />}
-                <p className={styles.inviteLink}>{group.invite.link}</p>
-                <div className={styles.inviteButtons}>
-                  <button type="button" className={styles.inviteButton} onClick={() => void copyInviteLink()}>Link kopieren</button>
+              <div className="mt-3 flex flex-col gap-2">
+                {qrDataUrl !== null && <img className="mx-auto block rounded-2xl border border-line" src={qrDataUrl} alt="Einladungs-QR-Code" width={220} height={220} />}
+                <p className="break-all rounded-xl bg-canvas p-2 text-xs text-ink-muted">{group.invite.link}</p>
+                <div className="flex gap-2">
+                  <button type="button" className="btn btn-soft flex-1" onClick={() => void copyInviteLink()}>Link kopieren</button>
                   {canShare && (
-                    <button type="button" className={styles.inviteButton} onClick={() => void shareInviteLink()}>Teilen</button>
+                    <button type="button" className="btn btn-ghost flex-1" onClick={() => void shareInviteLink()}>Teilen</button>
                   )}
                 </div>
-                {copyMessage !== null && <p className={styles.statusMessage} role="status">{copyMessage}</p>}
+                {copyMessage !== null && <p className="text-sm font-semibold text-success" role="status">{copyMessage}</p>}
               </div>
             )}
           </div>
 
-          <div className={styles.groupCard}>
-            <span className={styles.sectionTitle}>Beitrittsgesuche</span>
+          <div className="card p-4">
+            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Beitrittsgesuche</span>
             {group.pendingJoinRequests.length === 0 ? (
-              <p className={styles.deviceRow}>Keine offenen Beitrittsgesuche.</p>
+              <p className="mt-2 text-sm text-ink-muted">Keine offenen Beitrittsgesuche.</p>
             ) : (
-              <ul className={styles.requestList}>
+              <ul className="mt-2 flex flex-col gap-2">
                 {group.pendingJoinRequests.map((request) => (
-                  <li key={request.requestId} className={styles.requestRow}>
-                    <span>
+                  <li key={request.requestId} className="rounded-xl border border-line p-3">
+                    <span className="block">
                       {request.kind === 'person'
                         ? `${request.name ?? 'Unbekannter'} möchte beitreten`
                         : `Ein weiteres Gerät (${request.deviceName}) möchte beitreten`}
                     </span>
-                    <span className={styles.requestCode}>{`Bestätigungscode: ${request.code}`}</span>
-                    <div className={styles.requestButtons}>
-                      <button type="button" className={styles.acceptButton} onClick={() => void group.approveRequest(request.requestId)}>Annehmen</button>
-                      <button type="button" className={styles.rejectButton} onClick={() => void group.rejectRequest(request.requestId)}>Ablehnen</button>
+                    <span className="mt-1 block font-bold tracking-[0.2em] text-primary">{`Bestätigungscode: ${request.code}`}</span>
+                    <div className="mt-2 flex gap-2">
+                      <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request.requestId)}>Annehmen</button>
+                      <button type="button" className="btn btn-danger-ghost flex-1" onClick={() => void group.rejectRequest(request.requestId)}>Ablehnen</button>
                     </div>
                   </li>
                 ))}
