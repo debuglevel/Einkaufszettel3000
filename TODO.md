@@ -1,5 +1,79 @@
 # TODO List
 
+Read `SPEC.md` and `AGENTS.md` first. Section numbers below refer to `SPEC.md`.
+ 
+## Current state
+Live sync works through `src/sync/liveSync.ts` and `src/sync/syncController.ts` with a temporary pairing secret (card "Live-Sync" in `GroupView`). **If these files are missing, stop and tell the user.** Keep this behaviour working until task 2 replaces the pairing.
+ 
+The features below look finished and have unit tests, but do not work between devices.
+ 
+## Rules
+- One task per branch and pull request, in the order below. Stop after each.
+- A sync feature is **done only when a Playwright test with two separate browser contexts and a local test relay (`test/relay.ts`, §14) passes.** Unit tests with shared or fake storage do not count.
+- IndexedDB and localStorage are **local to one device**. They can never carry data to another device.
+- Never publish or connect to public relays in tests. Relay URLs must be overridable.
+- Code that is written must be called by the running app. Check with a search for its imports.
+ 
+## Task 1: Technik view (§8.9)
+Problem: `features/technik/TechnikView.tsx` only reloads local data. "Neu verbinden" and "Jetzt synchronisieren" call `controller.refresh()`, and the sync time is made up.
+ 
+- [ ] Expose status from `syncController.ts`; add `syncNow()` (version vector exchange).
+- [ ] "Neu verbinden" calls `reconnectSync()`; "Jetzt synchronisieren" calls `syncNow()`.
+- [ ] Show the real last sync time, peers, connection path, relay states (`getRelaySockets()` from `trystero`), device key, ops per type, database size, persistent-storage state, app version and commit hash.
+- [ ] "Diagnose kopieren" includes these values and no secrets.
+ 
+Done when: two contexts show 1 peer and a last sync time that changes only after real data exchange.
+ 
+## Task 2: Control chain drives sync (§5, §6.1, Phase 10)
+Problems:
+- Ops use the constant group id `default-group`; the chain uses the genesis event id.
+- `foldOps` is called without `controlState`, so no permission is enforced.
+- `ensureControlChain` creates a genesis on **every** device that opens "Gruppe". A joining device therefore already has its own chain.
+- The join link contains the **epoch key**. §7 forbids this.
+ 
+- [ ] One group context (genesis id, epoch key) used by ops, control chain, live sync and mailbox. Derive room id, password, payload key and topic with `deriveGroupKeyDerivations`.
+- [ ] Store control entries, ops and epoch keys per group. A joining device must not merge its own genesis into the joined chain.
+- [ ] Exchange control chains over Trystero before ops. Require the signed `hello` of §6.1 and ignore unauthorised devices.
+- [ ] Pass the control state to `foldOps` and to incoming op validation.
+- [ ] "Mich mit einem weiteren Gerät hinzufügen" follows §7 over a Trystero room derived from a random **invite secret**: join request, 4-character code, manual confirmation, NIP-44 welcome. Replace the local queue in `joinQueue.ts` and the local welcome in `joinFlow.ts` with network messages.
+- [ ] Remove the temporary pairing UI and secret. Data from before may be wiped only after asking the user in the UI.
+ 
+Done when: context B joins via the link, A confirms, B sees the history; a third context without approval receives nothing.
+ 
+## Task 3: Nostr mailbox (§6.2, Phase 11)
+Problems in `sync/mailbox.ts`:
+- Events are signed and then discarded (`void event`). Nothing is published or subscribed, and the transport is never created.
+- It serialises `op.content` instead of the whole signed event, so the reader rejects every op.
+- The `expiration` tag is an ISO string; NIP-40 needs Unix seconds as a string.
+- The reader keys chunks by index only, so devices overwrite each other.
+- Plaintext is split by bytes (can cut a UTF-8 character) and each chunk is not valid JSON on its own.
+- A new debounce replaces the pending ops, so earlier changes are lost.
+- The outer key is the device key; §6.2 wants a random key per device and epoch.
+ 
+- [ ] Publish and subscribe with `SimplePool`. Each chunk is complete JSON, at most 24 KB, keyed by (author, `d`).
+- [ ] Publish this device's own ops from the database, not from the debounce argument. Debounce 5 s, flush on `hidden`, republish after 7 days.
+- [ ] Read on start, on foreground, on reconnect and by subscription; merge control entries first.
+- [ ] Mark ops as sent only after a relay accepted them.
+- [ ] Remove `syncEngine.ts` or make it the single coordinator of both transports.
+- [ ] Add a script that checks which public relays accept kind 30078; report the result to the user.
+ 
+Done when: A adds an item and **closes**; then B opens and receives it.
+ 
+## Task 4: Invite persons, removal, key rotation (§5, §7, Phase 12)
+Depends on tasks 2 and 3.
+- [ ] "Jemanden einladen": join request and welcome travel over Trystero **and** mailbox, so approval can happen later.
+- [ ] Enforce invite expiry and `maxUses`; publish an op archive after approval (§7).
+- [ ] UI to remove members and devices, with the warnings of §5.6.
+- [ ] Removal carries `cutoffs` and `wrappedKeys` for every remaining device (§5.5). `sync/keyRotation.ts` currently only creates a new key locally; other devices never get it.
+- [ ] Rejoin the room and republish under the new epoch; devices that were offline follow the chain.
+ 
+Done when: with three contexts, the removed one receives nothing new, the others converge, including one that was closed during the removal.
+ 
+## Report after each task
+What works, how it was tested, what was **not** tested (real phone, public relays, different networks).
+
+
+
 ## Group sharing / joining from the UI (SPEC §7)
 
 - [x] Problem: it is currently impossible to share/join a social group from the UI. The invite/join logic already exists in `src/sync/join.ts` (`buildJoinLink`, `encodeJoinPayload`, `decodeJoinPayload`, `confirmationCode`, `encryptWelcome`/`decryptWelcome`), but it is only used by `src/sync/join.test.ts` — no screen calls it.
