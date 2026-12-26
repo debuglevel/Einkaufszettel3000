@@ -7,7 +7,7 @@ import styles from './group.module.css'
 
 function describe(status: LiveSyncStatus): string {
   if (status.peers > 0) {
-    return `🟢 Verbunden mit ${status.peers} Gerät(en)${status.path ? ` (${status.path})` : ''}`
+    return `🟢 Verbunden mit ${status.peers} anderen Geräten${status.path ? ` (${status.path})` : ''}`
   }
   return `🔴 ${status.error ?? 'Kein anderes Gerät verbunden'}`
 }
