@@ -429,3 +429,28 @@
 ### PR
 - `gh` auth unavailable (HTTP 401) — open manually after merging `todo/01-technik-view`:
   https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/technik-peer-names
+
+## Design overhaul: Tailwind CSS v4 adoption (TODO item, user decision)
+
+### Branch `todo/design-tailwind` (stacked on `todo/technik-peer-names`, pushed)
+
+### Done
+- Investigation (comparison Tailwind vs CSS-only polish) presented to the user; decision: **adopt Tailwind CSS v4.3** (`tailwindcss` + `@tailwindcss/vite`, dev dependencies approved by the user).
+- `src/index.css` is now the design token layer: `@import 'tailwindcss'`, `@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *))` for the existing theme toggle, `@theme inline` mapping color tokens (`canvas`, `card`, `line`, `ink`, `ink-muted`, `primary`, `success`, `danger`, `warn`) onto `data-theme`-switched custom properties, 17 category accent colours, the `check-pop` keyframe, base styles (focus-visible ring, reduced-motion, tap highlight) and shared primitives `.btn` (with 48 px min height and variants primary/soft/ghost/danger-ghost), `.card`, `.field`, `.chip`, `.overlay`.
+- All 9 CSS module files deleted; every screen is styled with Tailwind utilities: app shell (sticky header, icon bottom nav with active pill and safe-area padding), Liste (tile cards with category accent stripe + emoji, sticky bottom add bar, empty states with emoji, Listenfilter modal, item menu bottom sheet, item detail view), Chat (bubbles, own/other), Gruppe + Live-Sync card, Join (prominent confirmation code), Technik (definition cards), Stores, Recipe import.
+- Fixed along the way: the 63 broken `var(--spacing-unit) * N` declarations are gone with the old modules; all hard-coded off-theme hex colours replaced by tokens.
+- SPEC §2 (UI stack row) and §12 (token layer note) updated; SPEC stays the source of truth.
+- Contrast check (WCAG relative luminance script): ink/canvas 17.06 (light) / 16.30 (dark), muted/card 4.76 / 5.71, white on primary button 5.17, primary link 5.17 / 5.75 — all AA or better in both themes.
+- Bundle: CSS 16 KB → 24 KB (all primitives + used utilities), JS 736 KB → 744 KB.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (229/229), `npm run build` OK, `npm run test:e2e` 2/2 green (two-context sync flow on the new UI).
+
+### Not verified
+- No real-device/visual review yet (colours, spacing and dark theme should be eyeballed on a phone); Playwright covers interaction, not pixels.
+- `MembersView` is still not rendered anywhere (pre-existing gap, tracked by the TODO audit item).
+- The `TODO.md` item stays unchecked because the file contains an uncommitted user edit that must not be touched (per AGENTS.md).
+
+### PR
+- `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/design-tailwind
