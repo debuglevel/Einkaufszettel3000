@@ -35,6 +35,7 @@ export interface UseGroupResult {
   loading: boolean
   error: string | null
   groupName: string | null
+  groupId: string | null
   members: GroupMemberView[]
   devices: GroupDeviceView[]
   ownMemberId: string | null
@@ -181,6 +182,7 @@ export function useGroup(): UseGroupResult {
     loading,
     error,
     groupName: chain?.state.groupName ?? null,
+    groupId: chain?.groupId ?? null,
     members,
     devices,
     ownMemberId,

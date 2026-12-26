@@ -36,6 +36,17 @@ const listController: { state: GroupState | null } & Record<string, unknown> = {
   getOps: async () => [],
 }
 
+vi.mock('../../sync/groupContext', () => ({
+  loadControlChain: async () => ({
+    groupId: 'b'.repeat(64),
+    headEventId: 'c'.repeat(64),
+    state: { epoch: 2 },
+    entries: [],
+    bodies: [],
+    orphaned: [],
+  }),
+}))
+
 vi.mock('../lists/useLocalList', () => ({
   useLocalList: () => listController,
 }))
@@ -65,6 +76,8 @@ describe('TechnikView', () => {
     expect(screen.getByTestId('connection-path').textContent).toBe('unbekannt')
     expect(screen.getByTestId('last-sync').textContent).toBe('nie')
     expect(screen.getByTestId('relay-states').textContent).toBe('keine')
+    expect((await screen.findByTestId('group-id')).textContent).toBe('bbbb')
+    expect((await screen.findByTestId('group-epoch')).textContent).toBe('2')
   })
 
   it('lists connected devices with their name from the control chain', async () => {
@@ -156,8 +169,8 @@ describe('buildDiagnostics', () => {
       commitHash: 'abc1234',
       devicePublicKey: 'pub',
       deviceNames: { peer: 'Handy' },
-      group: 'temporär (Standardgruppe)',
-      epoch: '–',
+      group: 'bbbb',
+      epoch: '2',
       status: {
         peers: 1,
         lastSyncAt: null,
@@ -175,6 +188,8 @@ describe('buildDiagnostics', () => {
     expect(text).toContain('App-Version: 1.0.0')
     expect(text).toContain('Commit: abc1234')
     expect(text).toContain('Geräteschlüssel: pub')
+    expect(text).toContain('Gruppe: bbbb')
+    expect(text).toContain('Epoche: 2')
     expect(text).toContain('Verbundene Geräte: 2')
     expect(text).toContain('(dieses Gerät) pub')
     expect(text).toContain('Verbunden: Handy')

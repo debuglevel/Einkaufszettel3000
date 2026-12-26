@@ -11,6 +11,7 @@ import type { ReactElement } from 'react'
 import QRCode from 'qrcode'
 import { useGroup } from './useGroup'
 import { confirmationCode } from '../../sync/join'
+import { shortId } from '../../ui/ids'
 import { useLocalList } from '../lists/useLocalList'
 import SyncCard from './SyncCard'
 
@@ -25,6 +26,16 @@ export default function GroupView(): ReactElement {
   const listController = useLocalList()
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null)
   const [copyMessage, setCopyMessage] = useState<string | null>(null)
+
+  const copyGroupId = async (): Promise<void> => {
+    if (group.groupId === null) return
+    try {
+      await navigator.clipboard.writeText(group.groupId)
+      setCopyMessage('Gruppenkennung kopiert.')
+    } catch {
+      setCopyMessage('Kopieren nicht möglich.')
+    }
+  }
   const canShare = typeof navigator !== 'undefined' && navigator.share !== undefined
 
   useEffect(() => {
@@ -93,7 +104,19 @@ export default function GroupView(): ReactElement {
       ) : (
         <>
           <div className="card p-4">
-            <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">Mitglieder</span>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-semibold uppercase tracking-wide text-ink-muted">{group.groupName ?? 'Gruppe'}</span>
+              {group.groupId !== null && (
+                <button
+                  type="button"
+                  className="font-mono text-xs text-ink-muted transition-colors hover:text-ink"
+                  title="Gruppenkennung kopieren"
+                  onClick={() => void copyGroupId()}
+                >
+                  {shortId(group.groupId)}
+                </button>
+              )}
+            </div>
             <ul className="mt-2 divide-y divide-line">
               {group.members.map((member) => (
                 <li key={member.memberId} className="flex items-center justify-between py-2">

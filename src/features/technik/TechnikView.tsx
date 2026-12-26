@@ -15,6 +15,9 @@ import { getLogEntries, subscribeToLogEntries } from '../../lib/createLogger'
 import type { LogEntry, LogLevel } from '../../lib/createLogger'
 import type { LiveSyncStatus, RelaySocketState } from '../../sync/liveSync'
 import { useLocalList } from '../lists/useLocalList'
+import { loadControlChain } from '../../sync/groupContext'
+import { getAppDatabase } from '../../data/appDatabase'
+import { shortId } from '../../ui/ids'
 
 const RELAY_STATE_LABELS: Record<RelaySocketState, string> = {
   connecting: 'verbindet',
@@ -134,6 +137,8 @@ export default function TechnikView(): ReactElement {
   const [logEntries, setLogEntries] = useState<LogEntry[]>(() => getLogEntries())
   const [logLevelFilter, setLogLevelFilter] = useState<'all' | LogLevel>('all')
   const [logMessage, setLogMessage] = useState<string | null>(null)
+  const [groupId, setGroupId] = useState<string | null>(null)
+  const [epoch, setEpoch] = useState<number | null>(null)
 
   useEffect(() => subscribeSyncStatus(setStatus), [])
 
@@ -169,6 +174,11 @@ export default function TechnikView(): ReactElement {
         const isPersisted = await navigator.storage.persisted()
         if (!cancelled) setPersisted(isPersisted)
       }
+      const chain = await loadControlChain(getAppDatabase())
+      if (!cancelled) {
+        setGroupId(chain.groupId)
+        setEpoch(chain.state.epoch)
+      }
     })()
     return () => {
       cancelled = true
@@ -181,8 +191,8 @@ export default function TechnikView(): ReactElement {
       commitHash: __COMMIT_HASH__,
       devicePublicKey: devicePub,
       deviceNames: controller.state?.deviceNames ?? {},
-      group: 'temporär (Standardgruppe)',
-      epoch: '–',
+      group: groupId === null ? 'keine Gruppe' : shortId(groupId),
+      epoch: epoch === null ? '–' : String(epoch),
       status,
       opsPerType: opsCount,
       totalOps: dbRows,
@@ -256,11 +266,11 @@ export default function TechnikView(): ReactElement {
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Gruppe</dt>
-          <dd className="text-right">temporär (Standardgruppe)</dd>
+          <dd className="text-right" data-testid="group-id" title={groupId ?? undefined}>{shortId(groupId)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Epoche</dt>
-          <dd className="text-right">–</dd>
+          <dd className="text-right" data-testid="group-epoch">{epoch === null ? '–' : epoch}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Ops insgesamt</dt>
