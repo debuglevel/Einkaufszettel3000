@@ -65,7 +65,7 @@ export interface DiagnosticsInput {
 /** Diagnostic report for the clipboard; contains no secrets (SPEC §8.9). */
 export function buildDiagnostics(input: DiagnosticsInput): string {
   const connectedDevices = [
-    `${shortDeviceKey(input.devicePublicKey)} (dieses Gerät)`,
+    `(dieses Gerät) ${shortDeviceKey(input.devicePublicKey)}`,
     ...input.status.peerDevices.map((peer) =>
       `Verbunden: ${peerLabel(peer.devicePub, peer.devicePub === null ? null : input.deviceNames[peer.devicePub] ?? null)}`),
   ]
@@ -221,7 +221,7 @@ export default function TechnikView(): ReactElement {
           <dd className="text-right">
             <span data-testid="peer-count">{status.peers + 1}</span>
             <span className="mt-1 block" data-testid="peer-list">
-              <span className="block break-all">{shortDeviceKey(devicePub)} (dieses Gerät)</span>
+              <span className="block break-all">(dieses Gerät) {shortDeviceKey(devicePub)}</span>
               {status.peerDevices.map((peer) => (
                 <span key={peer.peerId} className="block break-all">
                   {peerLabel(peer.devicePub, peer.devicePub === null ? null : controller.state?.deviceNames[peer.devicePub] ?? null)}

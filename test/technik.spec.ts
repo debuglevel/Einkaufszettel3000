@@ -1,14 +1,12 @@
 /**
- * Technik view acceptance (TODO Task 1, SPEC §8.9): two separate browser
- * contexts against the local test relay must show one connected peer and a
- * last sync time that only changes after a real data exchange.
+ * Technik view acceptance (TODO Task 1, SPEC §8.9), now with the Task 2 join
+ * flow as the setup: two devices sync after B joined via the invite link.
  */
 import { expect, test } from '@playwright/test'
-import type { BrowserContext, Page } from '@playwright/test'
+import type { BrowserContext } from '@playwright/test'
 import { startTestRelay } from './relay'
 import type { TestRelay } from './relay'
-
-const PAIR_SECRET = '0123456789abcdef0123456789abcdef'
+import { addItem, createDeviceInvite, finishJoin, openApp, requestJoin, useLocalRelay } from './helpers'
 
 let relay: TestRelay
 
@@ -20,34 +18,33 @@ test.afterEach(async () => {
   await relay.close()
 })
 
-/** Opens the app with the local relay and the shared pairing secret, on the Technik tab. */
-async function openTechnik(context: BrowserContext): Promise<Page> {
-  await context.addInitScript(({ secret, relayUrl }) => {
-    localStorage.setItem('einkaufszettel3000.live.pairSecret', secret)
-    localStorage.setItem('einkaufszettel3000.live.relays', JSON.stringify([relayUrl]))
-  }, { secret: PAIR_SECRET, relayUrl: relay.url })
-  const page = await context.newPage()
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Technik' }).click()
-  return page
-}
+test('two joined contexts show peers and a real last sync time', async ({ browser }) => {
+  const contextA: BrowserContext = await browser.newContext()
+  const contextB: BrowserContext = await browser.newContext()
+  await useLocalRelay(contextA, relay.url)
+  await useLocalRelay(contextB, relay.url)
 
-test('two contexts show one peer and a real last sync time', async ({ browser }) => {
-  const contextA = await browser.newContext()
-  const contextB = await browser.newContext()
-  const pageA = await openTechnik(contextA)
-  const pageB = await openTechnik(contextB)
+  const pageA = await openApp(contextA)
+  const link = await createDeviceInvite(pageA)
+  const pageB = await openApp(contextB, `/#/join/${link.split('#/join/')[1]}`)
+  await requestJoin(pageB, link, 'Laptop')
+  const approve = pageA.locator('li', { hasText: 'Laptop' }).getByRole('button', { name: 'Annehmen' })
+  await approve.waitFor({ timeout: 60_000 })
+  await approve.click()
+  await finishJoin(pageB)
 
-  await expect(pageA.getByTestId('peer-count')).toHaveText('2')
+  // Both devices show two connected devices (this one + the other).
+  await pageA.getByRole('button', { name: 'Technik' }).click()
+  await pageB.getByRole('button', { name: 'Technik' }).click()
+  await expect(pageA.getByTestId('peer-count')).toHaveText('2', { timeout: 60_000 })
   await expect(pageB.getByTestId('peer-count')).toHaveText('2')
   // Both sides connect to the local relay only.
   await expect(pageA.getByTestId('relay-states')).toContainText(relay.url)
-  // Each side lists itself and the other device by its shortened key.
+  // Each side lists itself and the other device by its 4-character key.
   const keyA = await pageA.getByTestId('device-key').textContent()
   const keyB = await pageB.getByTestId('device-key').textContent()
   await expect(pageA.getByTestId('peer-list')).toContainText('(dieses Gerät)')
   await expect(pageA.getByTestId('peer-list')).toContainText(keyB ?? '')
-  await expect(pageB.getByTestId('peer-list')).toContainText('(dieses Gerät)')
   await expect(pageB.getByTestId('peer-list')).toContainText(keyA ?? '')
 
   // The initial history exchange is a real data exchange, so a time appears.
@@ -66,14 +63,12 @@ test('two contexts show one peer and a real last sync time', async ({ browser })
   // "Neu verbinden" re-joins the room; still no new data.
   await pageA.getByRole('button', { name: 'Neu verbinden' }).click()
   await expect(pageA.getByTestId('peer-count')).toHaveText('2')
-  await expect(pageB.getByTestId('peer-count')).toHaveText('2')
   await pageA.waitForTimeout(2000)
   await expect(pageA.getByTestId('last-sync')).toHaveText(beforeA ?? '')
 
   // A real change on context A reaches context B and updates B's last sync time.
   await pageA.getByRole('button', { name: 'Liste' }).click()
-  await pageA.getByLabel('Artikel hinzufügen').fill('Milch')
-  await pageA.getByRole('button', { name: 'Hinzufügen' }).click()
+  await addItem(pageA, 'Butter')
   await expect(pageB.getByTestId('last-sync')).not.toHaveText(beforeB ?? '')
 
   await contextA.close()

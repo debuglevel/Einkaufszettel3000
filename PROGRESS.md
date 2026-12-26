@@ -486,3 +486,30 @@
 
 ### Not verified
 - Visual behaviour on a real phone (the log section is scrollable, max height 18rem).
+
+## TODO Task 2: control chain drives sync (SPEC §5, §6.1, §7)
+
+### Branch `todo/task2-control-sync` (stacked on `todo/technik-log`, pushed)
+
+### Done
+- **One group context** (`src/sync/groupContext.ts`): the group id is the genesis event id of the control chain; the epoch key is stored **per group** (`epoch-key:<groupId>`, `src/crypto/groupKeys.ts`); `loadGroupContext` derives payloadKey, roomPassword, roomId and mailboxTopic with `deriveGroupKeyDerivations`. `ensureGroupContext` bootstraps a genesis only on a device without a group and **never while a join flow is open** (`join-pending` marker set by the join screen) — a joining device no longer creates its own chain.
+- **Per-group storage**: ops are filtered by the group id inside the op body (`getOpsByGroup`, `opGroupId`); the list store receives the group id from the context; `foldOps` now gets the **control state** (`LocalListStoreOptions.getControlState`), so permissions are enforced when folding, and `liveSync` checks `canApplyOp` before accepting incoming ops.
+- **Live sync (§6.1)**: on peer join a **signed `hello`** (kind 9902, Nostr event) is sent; peers are only answered after verification (signature, room id, **authorised device key from the control chain**); then both sides exchange their control chains (`ctrl`), their active invite secrets (`invites`) and version vectors (`vv`); ops flow only between verified peers. Unauthorised devices receive nothing.
+- **Join flow (§7) over the network**: the join link now carries a random **invite secret** (`{groupId, secret, kind, expiresAt}`) — never the epoch key; `invite.create` stores `inviteId = hash(secret)`. `src/sync/inviteRoom.ts` runs a Trystero room per invite secret (room id/password from the secret, requests AES-GCM-encrypted with an HKDF key): the joiner sends the join request (with heartbeat) and receives the **NIP-44-encrypted welcome** (control chain + epoch key) in the same room; the inviter approves manually after checking the 4-character code (computed from the joiner key on both sides). Invite secrets are shared with members over the main room, so approval can happen on any member device, later. `joinQueue.ts` is deleted; re-approval is idempotent (already-known devices only get the welcome again).
+- **Temporary pairing removed**: `pairSecret`, `consumePairFragment`, `pairLink`, the pairing QR UI and `derivePairingContext` are gone; live sync starts when a group context exists and restarts via the control-chain liveQuery when one appears.
+- **Legacy data**: a Gruppe banner lists pre-group data and deletes it only after the user clicks „Alte Daten löschen“; the join flow asks via `window.confirm` before replacing conflicting local data.
+- Fixes found by the acceptance test: the invite rooms now honour the configured relays (they previously contacted **public relays** — rate-limit warnings in the test run), and a rejected store-open (during a join) is no longer cached forever in `useLocalList`.
+
+### Done-when (Playwright, `test/group-join.spec.ts`, three contexts + local relay)
+- A bootstraps the group, adds an item, creates the invite; B joins via the link, A confirms; B receives the welcome and then the history („Milch“ visible on B). A third context C using the same link stays pending and receives nothing. `test/technik.spec.ts` was re-based on the same join flow and still asserts the §8.9 values — both specs green twice in a row.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (248/248, 36 files — new tests for group context bootstrap, join flow over network messages, invite room transport, signed hello/authorisation gating, per-group ops), `npm run build` OK, e2e 2/2 twice.
+
+### Not verified
+- Real phone, public relays, different networks; TURN path. Invite expiry/`maxUses` enforcement beyond the expiry check (multi-use accounting is Task 4). Mailbox transport still uses the same derivations but is not wired end-to-end (Task 3).
+- The `joinFlow.test.ts` exercises the flow with the queue as the transport stand-in; the real room transport is covered by the Playwright test.
+
+### PR
+- `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/task2-control-sync

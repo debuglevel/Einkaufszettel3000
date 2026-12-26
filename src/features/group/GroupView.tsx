@@ -77,6 +77,17 @@ export default function GroupView(): ReactElement {
       <SyncCard />
       {group.error !== null && <p className="font-semibold text-danger" role="alert">{group.error}</p>}
       {group.statusMessage !== null && <p className="text-sm font-semibold text-success" role="status">{group.statusMessage}</p>}
+      {group.hasLegacyData && (
+        <div className="card flex flex-col gap-2 p-4">
+          <span className="text-sm font-semibold">Daten von vor der Gruppenumstellung gefunden</span>
+          <p className="text-sm text-ink-muted">
+            Es existieren noch Einkaufsdaten aus der Zeit vor den Gruppenschlüsseln. Sie gehören zu keiner Gruppe mehr und können gelöscht werden.
+          </p>
+          <button type="button" className="btn btn-danger-ghost self-start" onClick={() => void group.deleteLegacyData()}>
+            Alte Daten löschen
+          </button>
+        </div>
+      )}
       {group.loading ? (
         <p className="text-sm text-ink-muted">Lädt …</p>
       ) : (

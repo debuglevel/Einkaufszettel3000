@@ -40,6 +40,8 @@ export interface InviteRoomOptions {
   onRequest?: (request: JoinRequestPayload, peerId: string) => void
   /** Called for every received welcome envelope. */
   onWelcome?: (envelope: WelcomeEnvelope, peerId: string) => void
+  /** Nostr signalling relay URLs; overridable for tests (SPEC §14). */
+  relayUrls?: string[]
   /** Overridable for tests. */
   join?: typeof joinRoom
 }
@@ -131,7 +133,11 @@ export async function openInviteRoom(options: InviteRoomOptions): Promise<Invite
   if (existing !== undefined) return existing
   const keys = await deriveInviteRoomKeys(options.secretHex)
   const join = options.join ?? joinRoom
-  const room = join({ appId: options.appId, password: keys.roomPassword }, keys.roomId)
+  const room = join({
+    appId: options.appId,
+    password: keys.roomPassword,
+    ...(options.relayUrls ? { relayConfig: { urls: options.relayUrls } } : {}),
+  }, keys.roomId)
   const requestAction = room.makeAction<Record<string, string>>('join-req')
   const welcomeAction = room.makeAction<Record<string, string>>('welcome')
   requestAction.onMessage((data, context) => {

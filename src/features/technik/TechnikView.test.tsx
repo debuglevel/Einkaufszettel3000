@@ -61,7 +61,7 @@ describe('TechnikView', () => {
     render(<TechnikView />)
     expect(screen.getByText('Verbundene Geräte')).toBeDefined()
     expect(screen.getByTestId('peer-count').textContent).toBe('1')
-    expect((await screen.findByTestId('peer-list')).textContent).toContain('abcd (dieses Gerät)')
+    expect((await screen.findByTestId('peer-list')).textContent).toContain('(dieses Gerät) abcd')
     expect(screen.getByTestId('connection-path').textContent).toBe('unbekannt')
     expect(screen.getByTestId('last-sync').textContent).toBe('nie')
     expect(screen.getByTestId('relay-states').textContent).toBe('keine')
@@ -80,7 +80,7 @@ describe('TechnikView', () => {
     render(<TechnikView />)
     expect(screen.getByTestId('peer-count').textContent).toBe('2')
     const list = (await screen.findByTestId('peer-list')).textContent ?? ''
-    expect(list).toContain('abcd (dieses Gerät)')
+    expect(list).toContain('(dieses Gerät) abcd')
     expect(list).toContain('Handy')
   })
 
@@ -139,7 +139,7 @@ describe('TechnikView', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const text = writeText.mock.calls[0][0] as string
     expect(text).toContain('Verbundene Geräte: 2')
-    expect(text).toContain('abcd (dieses Gerät)')
+    expect(text).toContain('(dieses Gerät) abcd')
     expect(text).toContain('Verbunden: 1234')
     expect(text).toContain('Verbindungsweg: direkt')
     expect(text).toContain('ws://127.0.0.1:7000 (verbunden)')
@@ -176,7 +176,7 @@ describe('buildDiagnostics', () => {
     expect(text).toContain('Commit: abc1234')
     expect(text).toContain('Geräteschlüssel: pub')
     expect(text).toContain('Verbundene Geräte: 2')
-    expect(text).toContain('pub (dieses Gerät)')
+    expect(text).toContain('(dieses Gerät) pub')
     expect(text).toContain('Verbunden: Handy')
     expect(text).toContain('Verbindungsweg: unbekannt')
     expect(text).toContain('Relais: keine')

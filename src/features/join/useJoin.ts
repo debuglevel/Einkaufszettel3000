@@ -21,6 +21,7 @@ import {
   welcomePayloadSchema,
 } from '../../sync/joinFlow'
 import { openInviteRoom } from '../../sync/inviteRoom'
+import { getConfiguredRelayUrls } from '../../sync/syncController'
 import type { InviteRoomHandle } from '../../sync/inviteRoom'
 import { setJoinPending } from '../../sync/groupContext'
 
@@ -72,6 +73,8 @@ export function useJoin(fragment: string): JoinController {
       await clearLocalOps(database)
     }
     const chain = await importWelcome(database, welcome)
+    // The group exists now; the marker must not block the list store anymore.
+    await setJoinPending(database, false)
     await roomRef.current?.close()
     roomRef.current = null
     setGroupName(chain.state.groupName)
@@ -88,7 +91,7 @@ export function useJoin(fragment: string): JoinController {
     try {
       const device = await loadOrCreateDeviceIdentity(getAppDatabase())
       const { request, code } = await createJoinRequest(device, payload, input)
-      const room = await openInviteRoom({ secretHex: payload.secret, appId: appId(), onWelcome: (envelope) => { void handleWelcome(envelope) } })
+      const room = await openInviteRoom({ secretHex: payload.secret, appId: appId(), relayUrls: getConfiguredRelayUrls(), onWelcome: (envelope) => { void handleWelcome(envelope) } })
       roomRef.current = room
       requestRef.current = request
       setConfirmationCode(code)

@@ -49,6 +49,16 @@ function setStatus(next: LiveSyncStatus): void {
   listeners.forEach((listener) => listener(next))
 }
 
+/** The configured signalling relays, or undefined for the Trystero defaults. */
+export function getConfiguredRelayUrls(): string[] | undefined {
+  try {
+    const stored = localStorage.getItem(key('relays'))
+    return stored === null ? undefined : (JSON.parse(stored) as string[])
+  } catch {
+    return undefined
+  }
+}
+
 export function loadTurn(): TurnConfig | undefined {
   try {
     const stored = JSON.parse(localStorage.getItem(key('turn')) ?? 'null') as TurnConfig | null
@@ -96,6 +106,7 @@ async function refreshInviteRooms(): Promise<void> {
     await openInviteRoom({
       secretHex: invite.secretHex,
       appId: APP_ID,
+      relayUrls: getConfiguredRelayUrls(),
       onRequest: (request, peerId) => {
         void storeJoinRequest(getAppDatabase(), invite.inviteId, request, peerId).catch(() => {})
       },
@@ -124,6 +135,7 @@ export async function sendWelcomeOverInvite(
   const handle = await openInviteRoom({
     secretHex: invite.secretHex,
     appId: APP_ID,
+    relayUrls: getConfiguredRelayUrls(),
     onRequest: (request, peerId) => {
       void storeJoinRequest(database, inviteId, request, peerId).catch(() => {})
     },
@@ -133,6 +145,8 @@ export async function sendWelcomeOverInvite(
 
 /** Shares our active invite secrets with all verified members (SPEC §7.3). */
 export async function broadcastInvites(): Promise<void> {
+  // Registers the invite room locally first so join requests are received.
+  await refreshInviteRooms()
   await sync?.sendInvitesNow()
 }
 
@@ -159,9 +173,7 @@ async function create(): Promise<void> {
     roomId: context.derivations.roomId,
     roomPassword: context.derivations.roomPassword,
     turn: loadTurn(),
-    relayUrls: localStorage.getItem(key('relays')) !== null
-      ? (JSON.parse(localStorage.getItem(key('relays')) as string) as string[])
-      : undefined,
+    relayUrls: getConfiguredRelayUrls(),
     onStatus: setStatus,
     onDelivered: (ops) => { void confirmDelivered(ops) },
     getGroupOps: () => getOpsByGroup(database, context.groupId),

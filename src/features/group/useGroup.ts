@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { getAppDatabase } from '../../data/appDatabase'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
-import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
+import { deleteOpsForOtherGroups, ensureGroupContext, hasLegacyOps, loadControlChain } from '../../sync/groupContext'
 import {
   approveJoinRequest,
   createInvite,
@@ -43,6 +43,8 @@ export interface UseGroupResult {
   creatingInvite: boolean
   pendingJoinRequests: PendingJoinRequest[]
   statusMessage: string | null
+  hasLegacyData: boolean
+  deleteLegacyData(): Promise<void>
   refresh(): Promise<void>
   createInviteLink(kind: 'device' | 'person'): Promise<void>
   approveRequest(request: PendingJoinRequest): Promise<void>
@@ -61,6 +63,7 @@ export function useGroup(): UseGroupResult {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [ownMemberId, setOwnMemberId] = useState<string | null>(null)
   const [canInvitePersons, setCanInvitePersons] = useState(false)
+  const [hasLegacyData, setHasLegacyData] = useState(false)
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -76,6 +79,7 @@ export function useGroup(): UseGroupResult {
       setOwnMemberId(member?.memberId ?? null)
       setCanInvitePersons(member?.roles.owner === true || member?.roles.admin === true)
       setPendingJoinRequests(await readPendingJoinRequests(database))
+      setHasLegacyData(await hasLegacyOps(database, nextChain.groupId))
       setError(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -92,6 +96,20 @@ export function useGroup(): UseGroupResult {
     }, JOIN_REQUEST_POLL_INTERVAL_MS)
     return () => {
       clearInterval(timer)
+    }
+  }, [refresh])
+
+  // Data from before the group may be wiped only after asking (TODO Task 2).
+  const deleteLegacyData = useCallback(async (): Promise<void> => {
+    setStatusMessage(null)
+    try {
+      const database = getAppDatabase()
+      const chain = await loadControlChain(database)
+      await deleteOpsForOtherGroups(database, chain.groupId)
+      setStatusMessage('Alte Daten gelöscht.')
+      await refresh()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
     }
   }, [refresh])
 
@@ -171,6 +189,8 @@ export function useGroup(): UseGroupResult {
     creatingInvite,
     pendingJoinRequests,
     statusMessage,
+    hasLegacyData,
+    deleteLegacyData,
     refresh,
     createInviteLink,
     approveRequest,

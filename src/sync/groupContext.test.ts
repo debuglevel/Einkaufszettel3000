@@ -1,0 +1,61 @@
+import 'fake-indexeddb/auto'
+
+import { describe, expect, it } from 'vitest'
+import { createAppDatabase } from '../data/db'
+import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
+import { createSignedOp } from '../domain/ops'
+import { formatHlc } from '../domain/hlc'
+import { createOpsRepository } from '../data/opsRepository'
+import {
+  deleteOpsForOtherGroups,
+  ensureGroupContext,
+  getOpsByGroup,
+  hasLegacyOps,
+  loadControlChain,
+  opGroupId,
+} from './groupContext'
+
+const TEST_NOW = 1_700_000_000_000
+
+describe('group context (TODO Task 2)', () => {
+  it('bootstraps one group context: genesis id, epoch key, derivations', async () => {
+    const database = createAppDatabase('group-context-test')
+    const device = await loadOrCreateDeviceIdentity(database)
+    const context = await ensureGroupContext(database, device, () => TEST_NOW)
+    expect(context).not.toBeNull()
+    expect(context?.groupId).toMatch(/^[0-9a-f]{64}$/)
+    expect(context?.epochKeyHex).toMatch(/^[0-9a-f]{64}$/)
+    expect(context?.derivations.roomId).toMatch(/^[0-9a-f]{64}$/)
+    expect(context?.derivations.payloadKey).toMatch(/^[0-9a-f]{64}$/)
+    // A second call returns the same context (no second genesis).
+    const again = await ensureGroupContext(database, device, () => TEST_NOW)
+    expect(again?.groupId).toBe(context?.groupId)
+    const chain = await loadControlChain(database)
+    expect(chain.groupId).toBe(context?.groupId)
+    await database.delete()
+  })
+
+  it('filters ops by group and detects legacy data', async () => {
+    const database = createAppDatabase('group-context-legacy')
+    const device = await loadOrCreateDeviceIdentity(database)
+    const repository = createOpsRepository(database)
+    const legacySecret = device.secretKey
+    const legacyOp = createSignedOp(
+      { groupId: 'default-group', seq: 1, hlc: formatHlc(1, 0, device.devicePub), type: 'item.create', payload: { itemId: 'x', name: 'Alt', qty: { amount: 1, unit: 'Stk' }, listId: 'default-list', categoryId: 'sonstiges' } },
+      legacySecret,
+      1,
+    )
+    await repository.putOp(legacyOp)
+    // No group yet: every op is legacy.
+    expect(await hasLegacyOps(database, null)).toBe(true)
+    const context = await ensureGroupContext(database, device, () => TEST_NOW)
+    expect(await hasLegacyOps(database, context?.groupId ?? null)).toBe(true)
+    expect(await getOpsByGroup(database, context?.groupId ?? '')).toEqual([])
+    expect(opGroupId(legacyOp)).toBe('default-group')
+
+    await deleteOpsForOtherGroups(database, context?.groupId ?? null)
+    expect(await hasLegacyOps(database, context?.groupId ?? null)).toBe(false)
+    expect(await repository.getAllOps()).toEqual([])
+    await database.delete()
+  })
+})
