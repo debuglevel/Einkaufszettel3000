@@ -22,5 +22,13 @@ describe('deviceIdentity', () => {
     await expect(loadOrCreateDeviceIdentity(database)).rejects.toThrow()
     await database.delete()
   })
-})
 
+  it('creates only one key when called concurrently', async () => {
+    const database = createAppDatabase('identity-race')
+    const [first, second] = await Promise.all([
+      loadOrCreateDeviceIdentity(database),
+      loadOrCreateDeviceIdentity(database),
+    ])
+    expect(second.devicePub).toBe(first.devicePub)
+  })
+})

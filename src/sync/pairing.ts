@@ -48,7 +48,7 @@ export async function derivePairingContext(secret: string): Promise<PairingConte
 
   return {
     groupId,
-    roomId: 'default-group',
+    roomId: await hkdfExtract(secret, 'roomId'),
     roomPassword: await hkdfExtract(secret, 'roomPassword'),
     payloadKey: await hkdfExtract(secret, 'payloadKey'),
     mailboxTopic: await hkdfExtract(secret, 'mailboxTopic'),

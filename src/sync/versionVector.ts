@@ -26,15 +26,18 @@ function opSeq(op: SignedOp): number {
   return body !== null ? body.seq : 0
 }
 
-/** Build the version vector from the ops a device holds. */
+/** Build the version vector: the highest seq without a gap, per device. */
 export function versionVectorFromOps(ops: SignedOp[]): VersionVector {
-  const vector: VersionVector = {}
+  const seqs = new Map<string, Set<number>>()
   for (const op of ops) {
     const devicePub = opDevicePub(op)
-    const seq = opSeq(op)
-    if (seq > (vector[devicePub] ?? 0)) {
-      vector[devicePub] = seq
-    }
+    seqs.set(devicePub, (seqs.get(devicePub) ?? new Set<number>()).add(opSeq(op)))
+  }
+  const vector: VersionVector = {}
+  for (const [devicePub, seen] of seqs) {
+    let highest = 0
+    while (seen.has(highest + 1)) highest += 1
+    vector[devicePub] = highest
   }
   return vector
 }

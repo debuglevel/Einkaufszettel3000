@@ -1,7 +1,7 @@
 import { createSignedOp } from '../domain/ops'
 import { foldOps } from '../domain/fold'
 import type { GroupState } from '../domain/fold'
-import { createHybridClock, nextHlc, observeHlc } from '../domain/hlc'
+import { createHybridClock, isFutureHlc, nextHlc, observeHlc } from '../domain/hlc'
 import type { HybridClockState } from '../domain/hlc'
 import type { OpBody, Quantity, SignedOp } from '../domain/types'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
@@ -82,14 +82,14 @@ export class LocalListStore {
     await this.ensureDefaultList()
   }
 
+  /** Keeps the clock ahead of every stored op, including synced ones. */
   private async observeStoredClock(): Promise<void> {
-    const ops = await this.repository.getAllOps()
-    for (const op of ops) {
-      const body = parseOpBody(op)
-      if (body !== null && body.hlc !== undefined && op.pubkey === this.device.devicePub) {
-        this.clock = observeHlc(this.clock, body.hlc)
-      }
+    let newest = ''
+    for (const op of await this.repository.getAllOps()) {
+      const hlc = parseOpBody(op)?.hlc
+      if (hlc !== undefined && hlc > newest && !isFutureHlc(hlc, this.now())) newest = hlc
     }
+    if (newest !== '') this.clock = observeHlc(this.clock, newest)
   }
 
   private async ensureDefaultList(): Promise<void> {
@@ -109,15 +109,7 @@ export class LocalListStore {
 
   public async createList(name: string, color?: string): Promise<string> {
     await this.ensureDefaultList()
-    const ops = await this.repository.getAllOps()
-    let userListCount = 0
-    for (const op of ops) {
-      const body = parseOpBody(op)
-      if (body !== null && body.type === 'list.create' && body.payload.listId !== DEFAULT_LIST_ID) {
-        userListCount += 1
-      }
-    }
-    const newListId = `list-${userListCount + 1}`
+    const newListId = `list-${crypto.randomUUID()}`
     await this.appendOp('list.create', { listId: newListId, name, color })
     return newListId
   }
@@ -127,14 +119,23 @@ export class LocalListStore {
     let maxSeq = 0
     for (const op of ops) {
       const body = parseOpBody(op)
-      if (body !== null && body.seq > maxSeq) {
+      if (op.pubkey === this.device.devicePub && body !== null && body.seq > maxSeq) {
         maxSeq = body.seq
       }
     }
     return maxSeq + 1
   }
 
-  private async appendOp(type: OpBody['type'], payload: unknown): Promise<void> {
+  private appendQueue: Promise<void> = Promise.resolve()
+
+  private appendOp(type: OpBody['type'], payload: unknown): Promise<void> {
+    const result = this.appendQueue.then(() => this.writeOp(type, payload))
+    this.appendQueue = result.catch(() => {})
+    return result
+  }
+
+  private async writeOp(type: OpBody['type'], payload: unknown): Promise<void> {
+    await this.observeStoredClock()
     const seq = await this.nextSeq()
     const tick = nextHlc(this.clock, this.now())
     this.clock = tick.clock
