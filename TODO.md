@@ -31,14 +31,14 @@ Problems:
 - `ensureControlChain` creates a genesis on **every** device that opens "Gruppe". A joining device therefore already has its own chain.
 - The join link contains the **epoch key**. §7 forbids this.
  
-- [ ] One group context (genesis id, epoch key) used by ops, control chain, live sync and mailbox. Derive room id, password, payload key and topic with `deriveGroupKeyDerivations`.
-- [ ] Store control entries, ops and epoch keys per group. A joining device must not merge its own genesis into the joined chain.
-- [ ] Exchange control chains over Trystero before ops. Require the signed `hello` of §6.1 and ignore unauthorised devices.
-- [ ] Pass the control state to `foldOps` and to incoming op validation.
-- [ ] "Mich mit einem weiteren Gerät hinzufügen" follows §7 over a Trystero room derived from a random **invite secret**: join request, 4-character code, manual confirmation, NIP-44 welcome. Replace the local queue in `joinQueue.ts` and the local welcome in `joinFlow.ts` with network messages.
-- [ ] Remove the temporary pairing UI and secret. Data from before may be wiped only after asking the user in the UI.
+- [x] One group context (genesis id, epoch key) used by ops, control chain, live sync and mailbox. Derive room id, password, payload key and topic with `deriveGroupKeyDerivations`.
+- [x] Store control entries, ops and epoch keys per group. A joining device must not merge its own genesis into the joined chain.
+- [x] Exchange control chains over Trystero before ops. Require the signed `hello` of §6.1 and ignore unauthorised devices.
+- [x] Pass the control state to `foldOps` and to incoming op validation.
+- [x] "Mich mit einem weiteren Gerät hinzufügen" follows §7 over a Trystero room derived from a random **invite secret**: join request, 4-character code, manual confirmation, NIP-44 welcome. Replace the local queue in `joinQueue.ts` and the local welcome in `joinFlow.ts` with network messages.
+- [x] Remove the temporary pairing UI and secret. Data from before may be wiped only after asking the user in the UI.
  
-Done when: context B joins via the link, A confirms, B sees the history; a third context without approval receives nothing.
+Done when: ~~context B joins via the link, A confirms, B sees the history; a third context without approval receives nothing.~~ **Done** — branch `todo/task2-control-sync`, Playwright test `test/group-join.spec.ts` (three contexts against the local relay).
  
 ## Task 3: Nostr mailbox (§6.2, Phase 11)
 Problems in `sync/mailbox.ts`:
@@ -50,14 +50,14 @@ Problems in `sync/mailbox.ts`:
 - A new debounce replaces the pending ops, so earlier changes are lost.
 - The outer key is the device key; §6.2 wants a random key per device and epoch.
  
-- [ ] Publish and subscribe with `SimplePool`. Each chunk is complete JSON, at most 24 KB, keyed by (author, `d`).
-- [ ] Publish this device's own ops from the database, not from the debounce argument. Debounce 5 s, flush on `hidden`, republish after 7 days.
-- [ ] Read on start, on foreground, on reconnect and by subscription; merge control entries first.
-- [ ] Mark ops as sent only after a relay accepted them.
-- [ ] Remove `syncEngine.ts` or make it the single coordinator of both transports.
-- [ ] Add a script that checks which public relays accept kind 30078; report the result to the user.
+- [x] Publish and subscribe with `SimplePool`. Each chunk is complete JSON, at most 24 KB, keyed by (author, `d`).
+- [x] Publish this device's own ops from the database, not from the debounce argument. Debounce 5 s, flush on `hidden`, republish after 7 days.
+- [x] Read on start, on foreground, on reconnect and by subscription; merge control entries first.
+- [x] Mark ops as sent only after a relay accepted them.
+- [x] Remove `syncEngine.ts` or make it the single coordinator of both transports.
+- [x] Add a script that checks which public relays accept kind 30078; report the result to the user.
  
-Done when: A adds an item and **closes**; then B opens and receives it.
+Done when: ~~A adds an item and **closes**; then B opens and receives it.~~ **Done** — branch `todo/task3-mailbox`, Playwright test `test/mailbox.spec.ts` (local relay).
  
 ## Task 4: Invite persons, removal, key rotation (§5, §7, Phase 12)
 Depends on tasks 2 and 3.
@@ -152,3 +152,41 @@ What works, how it was tested, what was **not** tested (real phone, public relay
 - [ ] Keep all current destinations reachable: Liste, Chat, Gruppe, Mehr (settings, stores, import, Technik); unread-chat badge must move with the entry; active item must be visually marked; keyboard/screen-reader accessible (SPEC §8.4 long-press alternative precedent).
 - [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
 - [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
+
+## Various
+[ ] "Warte auf Bestätigung
+Bestätigungscode
+C7FF
+Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen."
+That is weird. It should be something like "Jemand aus der Gruppe muss dich unter "Gruppe" bestätigen. Zeige ihm folgenden Code, damit er weiß dass wirklich du es bist: C3ff"
+
+[ ] instead of
+"Ein weiteres Gerät (links) möchte beitreten Bestätigungscode C7FF" should be
+Ein Gerät namens "links" möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: C7FF. Wenn nicht, handelt es sich um jemand anderen!
+[ ] "Du bist der Gruppe beigetreten. Gruppe: Einkaufsgruppe" should be "Du bist der Gruppe "Einkaufsgruppe" beigetreten.".
+[ ] Sub-Headings like "Beitrittsgesuche" should not be in CSS uppercase but just normal.
+[ ] "Mich mit einem weiteren Gerät hinzufügen" should be "ein weiteres Gerät von mir hinzufügen".
+[ ] "Teilen" should be "Einladungen".
+[ ] In "Mitglieder" the current device should be marked as "abcd (dieses Gerät)".
+[ ] "Beitritt bestätigt." should be placed in "Beitrittsgesuche".
+[ ] A reload should stay ob the same tab.
+[ ] If "Geräteschlüssel" is an ID (and not some key), it should be called "Geräte-ID".
+[ ] "Relais" should be "Relays".
+[ ] The Relays should also be aligned to the right.
+[ ] Above "App-Version" add a slightly bigger separator.
+
+## UI text and layout fixes (user feedback)
+
+- [x] Joiner pending screen: replace the doubled "Warte auf Bestätigung" text with „Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist: <code>“.
+- [x] Approver request row: „Ein Gerät namens „links“ möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: C7FF. Wenn nicht, handelt es sich um jemand anderen!“
+- [x] Join success: „Du bist der Gruppe „Einkaufsgruppe“ beigetreten.“ instead of name on a second line.
+- [x] Sub-headings (Beitrittsgesuche, Teilen, …) must not be rendered in CSS uppercase.
+- [x] Invite button label: „ein weiteres Gerät von mir hinzufügen“.
+- [x] Card label „Teilen“ → „Einladungen“.
+- [x] Mitglieder list: the current device is marked as „abcd (dieses Gerät)“.
+- [x] „Beitritt bestätigt.“ appears inside the Beitrittsgesuche card.
+- [x] A reload stays on the same tab.
+- [x] Technik: „Geräteschlüssel“ is called „Geräte-ID“ (it is a public identifier).
+- [x] Technik: „Relais“ is called „Relays“.
+- [x] Technik: the Relays values are aligned to the right.
+- [x] Technik: a slightly bigger separator above „App-Version“.
