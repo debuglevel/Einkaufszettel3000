@@ -12,6 +12,7 @@ import QRCode from 'qrcode'
 import { useGroup } from './useGroup'
 import { useLocalList } from '../lists/useLocalList'
 import styles from './group.module.css'
+import SyncCard from './SyncCard'
 
 const ROLE_LABELS: Record<'owner' | 'admin' | 'member', string> = {
   owner: 'Inhaber',
@@ -73,6 +74,7 @@ export default function GroupView(): ReactElement {
   return (
     <section className={styles.groupSection} aria-label="Gruppe">
       <h2 className={styles.groupTitle}>Gruppe</h2>
+      <SyncCard />
       {group.error !== null && <p className={styles.errorMessage} role="alert">{group.error}</p>}
       {group.statusMessage !== null && <p className={styles.statusMessage} role="status">{group.statusMessage}</p>}
       {group.loading ? (

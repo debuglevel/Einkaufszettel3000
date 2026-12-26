@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { liveQuery } from 'dexie'
 import { getAppDatabase } from '../../data/appDatabase'
 import { createOpsRepository } from '../../data/opsRepository'
 import { LocalListStore, type MetaStore } from '../../data/localListStore'
@@ -82,6 +83,17 @@ export function useLocalList(): LocalListController {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  // Reload silently when ops change, e.g. because another device synced.
+  useEffect(() => {
+    const subscription = liveQuery(() => getAppDatabase().ops.count()).subscribe(() => {
+      void (pendingStore ??= openStore())
+        .then((store) => store.loadState())
+        .then(setState)
+        .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler'))
+    })
+    return () => subscription.unsubscribe()
+  }, [])
 
   const run = useCallback(
     async (action: (store: LocalListStore) => Promise<void>) => {

@@ -21,14 +21,16 @@ const IDENTITY_META_KEY = 'device-identity'
  * an opaque hex string inside IndexedDB.
  */
 export async function loadOrCreateDeviceIdentity(database: AppDatabase): Promise<DeviceIdentity> {
-  const stored = await database.meta.get(IDENTITY_META_KEY)
-  if (stored !== undefined) {
-    const parsed = deviceIdentitySchema.parse(stored.value)
-    return { secretKey: hexToBytes(parsed.secretKey), devicePub: parsed.devicePub }
-  }
-  const secretKey = generateSecretKey()
-  const devicePub = getPublicKey(secretKey)
-  await database.meta.put({ key: IDENTITY_META_KEY, value: { secretKey: bytesToHex(secretKey), devicePub } })
-  return { secretKey, devicePub }
+  // One transaction, so concurrent first-time callers cannot create two keys.
+  return database.transaction('rw', database.meta, async () => {
+    const stored = await database.meta.get(IDENTITY_META_KEY)
+    if (stored !== undefined) {
+      const parsed = deviceIdentitySchema.parse(stored.value)
+      return { secretKey: hexToBytes(parsed.secretKey), devicePub: parsed.devicePub }
+    }
+    const secretKey = generateSecretKey()
+    const devicePub = getPublicKey(secretKey)
+    await database.meta.put({ key: IDENTITY_META_KEY, value: { secretKey: bytesToHex(secretKey), devicePub } })
+    return { secretKey, devicePub }
+  })
 }
-

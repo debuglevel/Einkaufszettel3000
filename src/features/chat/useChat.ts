@@ -63,7 +63,8 @@ export function useChat(): UseChatResult {
   useEffect(() => {
     if (state === null) return
     setMessages(selectChatMessages(state))
-  }, [state])
+    void getPendingChatMessageIds().then((ids) => setPendingMessageIds(new Set(ids)))
+  }, [state, getPendingChatMessageIds])
 
   const unreadCount = useMemo(() => {
     if (lastReadHlc === null) {
