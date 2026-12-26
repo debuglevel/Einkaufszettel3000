@@ -38,10 +38,17 @@ test('two contexts show one peer and a real last sync time', async ({ browser })
   const pageA = await openTechnik(contextA)
   const pageB = await openTechnik(contextB)
 
-  await expect(pageA.getByTestId('peer-count')).toHaveText('1')
-  await expect(pageB.getByTestId('peer-count')).toHaveText('1')
+  await expect(pageA.getByTestId('peer-count')).toHaveText('2')
+  await expect(pageB.getByTestId('peer-count')).toHaveText('2')
   // Both sides connect to the local relay only.
   await expect(pageA.getByTestId('relay-states')).toContainText(relay.url)
+  // Each side lists itself and the other device by its shortened key.
+  const keyA = await pageA.getByTestId('device-key').textContent()
+  const keyB = await pageB.getByTestId('device-key').textContent()
+  await expect(pageA.getByTestId('peer-list')).toContainText('Dieses Gerät')
+  await expect(pageA.getByTestId('peer-list')).toContainText(keyB ?? '')
+  await expect(pageB.getByTestId('peer-list')).toContainText('Dieses Gerät')
+  await expect(pageB.getByTestId('peer-list')).toContainText(keyA ?? '')
 
   // The initial history exchange is a real data exchange, so a time appears.
   await expect(pageA.getByTestId('last-sync')).not.toHaveText('nie')
@@ -58,8 +65,8 @@ test('two contexts show one peer and a real last sync time', async ({ browser })
 
   // "Neu verbinden" re-joins the room; still no new data.
   await pageA.getByRole('button', { name: 'Neu verbinden' }).click()
-  await expect(pageA.getByTestId('peer-count')).toHaveText('1')
-  await expect(pageB.getByTestId('peer-count')).toHaveText('1')
+  await expect(pageA.getByTestId('peer-count')).toHaveText('2')
+  await expect(pageB.getByTestId('peer-count')).toHaveText('2')
   await pageA.waitForTimeout(2000)
   await expect(pageA.getByTestId('last-sync')).toHaveText(beforeA ?? '')
 
