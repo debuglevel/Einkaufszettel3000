@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import styles from './localList.module.css'
 import { useLocalList } from './useLocalList'
 import { selectList, selectOpenItems } from '../../domain/selectors'
 import { sortItems } from '../../domain/sort'
@@ -162,15 +161,14 @@ export default function LocalListView() {
     await createList(name)
   }, [newListName, createList])
 
-
   if (loading) {
-    return <p className={styles.loading}>Lädt…</p>
+    return <p className="py-8 text-center text-ink-muted">Lädt…</p>
   }
   if (error !== null) {
-    return <p className={styles.error}>{error}</p>
+    return <p className="py-8 text-center font-semibold text-danger">{error}</p>
   }
   if (state === null) {
-    return <p className={styles.empty}>Keine Daten.</p>
+    return <p className="py-8 text-center text-ink-muted">Keine Daten.</p>
   }
 
   const list = selectList(state, 'default-list')
@@ -194,61 +192,32 @@ export default function LocalListView() {
   const menuItem = menuItemId !== null ? state.items[menuItemId] : undefined
   const detailItem = detailItemId !== null ? state.items[detailItemId] : undefined
   return (
-    <div className={styles.root}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Einkaufszettel</h1>
-        <button
-          type="button"
-          className={styles.tapToggle}
-          onClick={toggleTapBehaviour}
-          aria-label={`Tippen: ${tapBehaviour === 'check' ? 'Abhaken' : 'Details'}`}
-        >
-          Tippen: {tapBehaviour === 'check' ? 'Abhaken' : 'Details'}
-        </button>
-        <button
-          type="button"
-          className={styles.tapToggle}
-          onClick={() => setListFilterOpen((previous) => !previous)}
-          aria-label="Listenfilter öffnen"
-        >
-          Listen
-        </button>
+    <div className="flex flex-col gap-4">
+      <header className="flex items-center gap-2">
+        <h1 className="text-lg font-bold">Einkaufszettel</h1>
+        <div className="ml-auto flex gap-1">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+            onClick={toggleTapBehaviour}
+            aria-label={`Tippen: ${tapBehaviour === 'check' ? 'Abhaken' : 'Details'}`}
+          >
+            Tippen: {tapBehaviour === 'check' ? 'Abhaken' : 'Details'}
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+            onClick={() => setListFilterOpen((previous) => !previous)}
+            aria-label="Listenfilter öffnen"
+          >
+            Listen
+          </button>
+        </div>
       </header>
-      <form
-        className={styles.addForm}
-        onSubmit={(event) => {
-          event.preventDefault()
-          void handleAdd()
-        }}
-      >
-        <input
-          className={styles.input}
-          value={newItemName}
-          onChange={(event) => setNewItemName(event.target.value)}
-          placeholder="Artikel hinzufügen"
-          aria-label="Artikel hinzufügen"
-        />
+
+      <div className="flex flex-wrap items-center gap-2">
         <select
-          className={styles.sortSelect}
-          value={targetListId}
-          onChange={(event) => setTargetListId(event.target.value)}
-          aria-label="Ziel-Liste"
-        >
-          {listIds.map((listId) => (
-            <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
-          ))}
-        </select>
-        <button type="submit" className={styles.addButton}>
-          Hinzufügen
-        </button>
-      </form>
-      {list === null || items.length === 0 ? <p className={styles.empty}>Die Liste ist leer.</p> : null}
-      {list !== null && items.length > 0 && displayedItems.length === 0 ? (
-        <p className={styles.empty}>Keine Treffer.</p>
-      ) : null}
-      <div className={styles.filterBar}>
-        <select
-          className={styles.sortSelect}
+          className="field w-auto"
           value={sortMode}
           onChange={(event) => setSortMode(event.target.value as SortMode)}
           aria-label="Sortierung"
@@ -259,7 +228,7 @@ export default function LocalListView() {
           <option value="manual">Manuell</option>
         </select>
         <input
-          className={styles.searchInput}
+          className="field min-w-40 flex-1"
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
@@ -270,7 +239,7 @@ export default function LocalListView() {
           <button
             key={tag}
             type="button"
-            className={activeTags.includes(tag) ? styles.tagChipActive : styles.tagChip}
+            className={activeTags.includes(tag) ? 'chip chip-active' : 'chip'}
             aria-pressed={activeTags.includes(tag)}
             onClick={() =>
               setActiveTags((previous) =>
@@ -282,51 +251,23 @@ export default function LocalListView() {
           </button>
         ))}
       </div>
-      {listFilterOpen ? (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 20,
-        }}>
-          <div style={{background: '#fff', padding: '20px', borderRadius: '8px', textAlign: 'center', maxWidth: '350px'}}>
-            <h4 style={{margin: '0 0 12px 0'}}>Listenfilter</h4>
-            {listIds.length === 0 ? (
-              <p style={{margin: '8px 0'}}>Keine Listen vorhanden.</p>
-            ) : (
-              <div>
-                {listIds.map((listId) => (
-                  <label key={listId} style={{display: 'block', margin: '6px 0'}}>
-                    <input
-                      type="checkbox"
-                      checked={visibleListIds([listId], listSelection).length > 0}
-                      onChange={() => handleListToggle(listId)}
-                      style={{marginRight: '6px'}}
-                    />{state.lists[listId]?.name ?? listId}
-                  </label>
-                ))}
-              </div>
-            )}
-            <button style={{marginRight: '8px'}} onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
-            <button style={{marginLeft: '8px'}} onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
-            {newListName ? null : (
-              <input
-                type="text"
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-                placeholder="Neue Liste"
-                style={{width: '100%', margin: '8px 0', padding: '4px'}}
-              />
-            )}
-            <button onClick={() => handleCreateList()} style={{marginTop: '8px'}}>Neue Liste anlegen</button>
-            <button style={{marginTop: '8px'}} onClick={() => setListFilterOpen(false)}>Schließen</button>
-          </div>
+
+      {list === null || items.length === 0 ? (
+        <div className="card p-8 text-center">
+          <p aria-hidden="true" className="text-4xl">🛒</p>
+          <p className="mt-2 font-semibold">Die Liste ist leer.</p>
+          <p className="text-sm text-ink-muted">Füge unten deinen ersten Artikel hinzu.</p>
         </div>
       ) : null}
-      <ul className={styles.tiles}>
+      {list !== null && items.length > 0 && displayedItems.length === 0 ? (
+        <div className="card p-8 text-center">
+          <p aria-hidden="true" className="text-4xl">🔍</p>
+          <p className="mt-2 font-semibold">Keine Treffer.</p>
+          <p className="text-sm text-ink-muted">Suche oder Filter anpassen.</p>
+        </div>
+      ) : null}
+
+      <ul className="grid gap-3 sm:grid-cols-2">
         {displayedItems.map((item) => (
           <ListTile
             key={item.itemId}
@@ -334,6 +275,7 @@ export default function LocalListView() {
             name={item.name}
             qtyAmount={item.qty.amount}
             qtyUnit={item.qty.unit}
+            categoryId={item.categoryId}
             onTapCheck={tapBehaviour === 'check'}
             onCheck={(itemId) => void handleCheck(itemId)}
             onOpenDetail={(itemId) => void openDetail(itemId)}
@@ -341,11 +283,48 @@ export default function LocalListView() {
           />
         ))}
       </ul>
+
+      <form
+        className="sticky bottom-24 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void handleAdd()
+        }}
+      >
+        <div className="mx-auto flex w-full max-w-2xl gap-2">
+          <input
+            className="field flex-1"
+            value={newItemName}
+            onChange={(event) => setNewItemName(event.target.value)}
+            placeholder="Artikel hinzufügen"
+            aria-label="Artikel hinzufügen"
+          />
+          <select
+            className="field w-auto max-w-28"
+            value={targetListId}
+            onChange={(event) => setTargetListId(event.target.value)}
+            aria-label="Ziel-Liste"
+          >
+            {listIds.map((listId) => (
+              <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
+            ))}
+          </select>
+          <button type="submit" className="btn btn-primary shrink-0">
+            Hinzufügen
+          </button>
+        </div>
+      </form>
+
       {undoItemId !== null ? (
-        <div className={styles.snackbar}>
-          Abgehakt. <button type="button" className={styles.undoButton} onClick={handleUndo}>Rückgängig</button>
+        <div
+          className="animate-check fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center justify-between rounded-xl border border-warn bg-card px-4 py-3 font-semibold shadow-lg"
+          role="status"
+        >
+          <span>Abgehakt.</span>
+          <button type="button" className="btn btn-soft min-h-10 px-3 text-sm" onClick={handleUndo}>Rückgängig</button>
         </div>
       ) : null}
+
       {menuItem !== undefined ? (
         <ItemMenu
           itemName={menuItem.name}
@@ -370,7 +349,47 @@ export default function LocalListView() {
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}
         />
       ) : null}
-      <p className={styles.hint}>Lokal gespeichert – funktioniert auch offline.</p>
+
+      {listFilterOpen ? (
+        <div className="overlay items-center p-4">
+          <div className="card w-full max-w-sm p-4 text-center">
+            <h4 className="mb-3 text-base font-bold">Listenfilter</h4>
+            {listIds.length === 0 ? (
+              <p className="my-2 text-sm text-ink-muted">Keine Listen vorhanden.</p>
+            ) : (
+              <div className="text-left">
+                {listIds.map((listId) => (
+                  <label key={listId} className="flex items-center gap-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-primary"
+                      checked={visibleListIds([listId], listSelection).length > 0}
+                      onChange={() => handleListToggle(listId)}
+                    />{state.lists[listId]?.name ?? listId}
+                  </label>
+                ))}
+              </div>
+            )}
+            <div className="mt-4 flex justify-center gap-2">
+              <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+              <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+            </div>
+            {newListName ? null : (
+              <input
+                type="text"
+                className="field mt-2"
+                value={newListName}
+                onChange={(event) => setNewListName(event.target.value)}
+                placeholder="Neue Liste"
+              />
+            )}
+            <button type="button" className="btn btn-primary mt-2 w-full" onClick={() => void handleCreateList()}>Neue Liste anlegen</button>
+            <button type="button" className="btn btn-ghost mt-1 w-full" onClick={() => setListFilterOpen(false)}>Schließen</button>
+          </div>
+        </div>
+      ) : null}
+
+      <p className="mt-auto pb-2 text-center text-xs text-ink-muted">Lokal gespeichert – funktioniert auch offline.</p>
     </div>
   )
 }
