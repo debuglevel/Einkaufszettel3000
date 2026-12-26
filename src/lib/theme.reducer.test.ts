@@ -1,35 +1,39 @@
 import { describe, it, expect } from 'vitest'
 import {
   themeReducer,
+  resolveTheme,
   type ThemeState,
   type ThemeAction,
   defaultThemeState,
 } from './theme'
 
 describe('themeReducer', () => {
-  const toggleAction: ThemeAction = { type: 'TOGGLE_THEME' }
-  const setThemeAction: ThemeAction = { type: 'SET_THEME', theme: 'light' }
-
-  it('starts with light theme by default', () => {
-    const state: ThemeState = themeReducer(defaultThemeState, toggleAction)
-    expect(state.theme).toBe('dark')
+  it('follows the system preference by default (SPEC §8.10)', () => {
+    expect(defaultThemeState.theme).toBe('system')
   })
 
-  it('toggles to dark from light', () => {
-    const state: ThemeState = { theme: 'light' }
-    const next = themeReducer(state, toggleAction)
-    expect(next.theme).toBe('dark')
+  it('sets the theme explicitly', () => {
+    const state: ThemeState = { theme: 'system' }
+    const action: ThemeAction = { type: 'SET_THEME', theme: 'dark' }
+    expect(themeReducer(state, action).theme).toBe('dark')
+    expect(themeReducer({ theme: 'dark' }, { type: 'SET_THEME', theme: 'light' }).theme).toBe('light')
+    expect(themeReducer({ theme: 'dark' }, { type: 'SET_THEME', theme: 'system' }).theme).toBe('system')
   })
 
-  it('toggles back to light from dark', () => {
+  it('keeps the theme for unknown actions', () => {
     const state: ThemeState = { theme: 'dark' }
-    const next = themeReducer(state, toggleAction)
-    expect(next.theme).toBe('light')
+    expect(themeReducer(state, { type: 'UNKNOWN' } as unknown as ThemeAction)).toBe(state)
+  })
+})
+
+describe('resolveTheme', () => {
+  it('resolves system to light and dark by the device preference', () => {
+    expect(resolveTheme('system', false)).toBe('light')
+    expect(resolveTheme('system', true)).toBe('dark')
   })
 
-  it('sets theme explicitly', () => {
-    const state: ThemeState = { theme: 'dark' }
-    const next = themeReducer(state, setThemeAction)
-    expect(next.theme).toBe('light')
+  it('passes explicit choices through', () => {
+    expect(resolveTheme('light', true)).toBe('light')
+    expect(resolveTheme('dark', false)).toBe('dark')
   })
 })

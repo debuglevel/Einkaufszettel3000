@@ -454,3 +454,19 @@
 ### PR
 - `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
   https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/design-tailwind
+
+## Follow-up: header removed, settings tab with theme (SPEC §8.10)
+
+### Branch `todo/design-tailwind` (same branch, pushed)
+
+### Done
+- The app header (title + theme toggle) is removed; screens start directly under the navigation. The join screen renders without a header as well.
+- New tab „Mehr“ (⚙️, SPEC §8.1 bottom-bar naming) opens the new `SettingsView` titled „Einstellungen“ with the appearance control from SPEC §8.10: System / Hell / Dunkel chips (`aria-pressed`, active chip highlighted).
+- `src/lib/theme.ts`: `ThemeName` extended with `system` (new default), `resolveTheme()` maps system to the device preference; `TOGGLE_THEME` removed (unused). `ThemeProvider` applies the resolved theme to `<html>` and follows `prefers-color-scheme` changes while „System“ is selected. Stored `light`/`dark` choices of existing users keep working.
+- `theme.reducer.test.ts` rewritten for the new API (5 tests incl. resolveTheme).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (230/230), `npm run build` OK, `npm run test:e2e` green.
+
+### Not verified
+- Real-device system-theme switching (matchMedia change while the app is open).
