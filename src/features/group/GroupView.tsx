@@ -21,25 +21,40 @@ const ROLE_LABELS: Record<'owner' | 'admin' | 'member', string> = {
   member: 'Mitglied',
 }
 
-/** Inline name editor for the own member/device rows (user feedback). */
-function RenameInline(props: { initial: string; onSave: (name: string) => void; onCancel: () => void }): ReactElement {
-  const [value, setValue] = useState(props.initial)
+/**
+ * In-place name editor (user feedback): the name itself becomes the input
+ * (Enter or blur saves, Escape cancels) instead of a separate text row.
+ */
+function InlineEditableName(props: {
+  value: string
+  editing: boolean
+  canEdit: boolean
+  onEdit(): void
+  onSave(name: string): void
+  onCancel(): void
+  className?: string
+}): ReactElement {
+  const [draft, setDraft] = useState(props.value)
+  useEffect(() => {
+    if (props.editing) setDraft(props.value)
+  }, [props.editing, props.value])
+
+  if (!props.editing) {
+    return <span className={props.className}>{props.value}</span>
+  }
   return (
-    <span className="flex items-center gap-1">
-      <input
-        className="field h-9 w-40 text-sm"
-        value={value}
-        onChange={(event) => setValue(event.target.value)}
-        aria-label="Neuer Name"
-        autoFocus
-      />
-      <button type="button" className="btn btn-secondary min-h-9 px-2 py-1 text-xs" onClick={() => props.onSave(value)}>
-        Speichern
-      </button>
-      <button type="button" className="btn btn-secondary min-h-9 px-2 py-1 text-xs" onClick={props.onCancel}>
-        Abbrechen
-      </button>
-    </span>
+    <input
+      className="w-36 rounded-lg border-b-2 border-primary bg-transparent px-1 font-medium text-ink outline-none"
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') props.onSave(draft)
+        if (event.key === 'Escape') props.onCancel()
+      }}
+      onBlur={() => props.onSave(draft)}
+      aria-label="Neuer Name"
+      autoFocus
+    />
   )
 }
 
@@ -146,59 +161,67 @@ export default function GroupView(): ReactElement {
                 const isOwnMember = memberDevices.some((device) => device.devicePub === group.ownDevicePub)
                 const creationDevice = memberDevices[0]?.devicePub ?? null
                 const profileName = listController.state?.profiles[member.memberId]?.name ?? null
-                const memberLabel = `${profileName ?? member.name ?? 'Unbekannter'} (${shortId(creationDevice)})${isOwnMember ? ' (dieser Nutzer)' : ''}`
+                const memberName = profileName ?? member.name ?? 'Unbekannter'
+                const memberSuffix = ` (${shortId(creationDevice)})${isOwnMember ? ' (dieser Nutzer)' : ''}`
+                const editingMember = isOwnMember && renameTarget === `member:${member.memberId}`
                 return (
                   <li key={member.memberId} className="py-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">{memberLabel}</span>
-                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{ROLE_LABELS[member.role]}</span>
-                      {isOwnMember && renameTarget === `member:${member.memberId}` ? (
-                        <RenameInline
-                          initial={profileName ?? member.name ?? ''}
-                          onSave={(name) => {
-                            void listController.setProfileName(member.memberId, name)
-                            setRenameTarget(null)
-                          }}
-                          onCancel={() => setRenameTarget(null)}
-                        />
-                      ) : (
-                        isOwnMember && (
-                          <button
-                            type="button"
-                            className="text-xs text-ink-muted transition-colors hover:text-ink"
-                            onClick={() => { setRenameTarget(`member:${member.memberId}`) }}
-                          >
-                            Umbenennen
-                          </button>
-                        )
+                    <div className="flex flex-wrap items-center gap-2">
+                      <InlineEditableName
+                        value={memberName}
+                        editing={editingMember}
+                        canEdit={isOwnMember}
+                        onEdit={() => setRenameTarget(`member:${member.memberId}`)}
+                        onSave={(name) => {
+                          void listController.setProfileName(member.memberId, name)
+                          setRenameTarget(null)
+                        }}
+                        onCancel={() => setRenameTarget(null)}
+                        className="font-medium"
+                      />
+                      <span className="text-sm text-ink-muted">{memberSuffix}</span>
+                      {isOwnMember && !editingMember && (
+                        <button
+                          type="button"
+                          className="inline-flex size-8 items-center justify-center rounded-lg text-sm text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                          aria-label="Namen ändern"
+                          title="Namen ändern"
+                          onClick={() => setRenameTarget(`member:${member.memberId}`)}
+                        >
+                          ✏️
+                        </button>
                       )}
+                      <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">{ROLE_LABELS[member.role]}</span>
                     </div>
                     <ul className="ml-4 mt-1 flex flex-col gap-1">
                       {memberDevices.map((device) => {
                         const isOwnDevice = device.devicePub === group.ownDevicePub
-                        const deviceLabel = `${deviceNameFor(device.devicePub) ?? shortId(device.devicePub)}${isOwnDevice ? ' (dieses Gerät)' : ''}`
+                        const editingDevice = isOwnDevice && renameTarget === `device:${device.devicePub}`
                         return (
-                          <li key={device.devicePub} className="flex items-center gap-2 text-sm text-ink-muted">
-                            <span className={isOwnDevice ? 'font-semibold text-ink' : undefined}>{deviceLabel}</span>
-                            {isOwnDevice && renameTarget === `device:${device.devicePub}` ? (
-                              <RenameInline
-                                initial={deviceNameFor(device.devicePub) ?? ''}
-                                onSave={(name) => {
-                                  void listController.renameDevice(name)
-                                  setRenameTarget(null)
-                                }}
-                                onCancel={() => setRenameTarget(null)}
-                              />
-                            ) : (
-                              isOwnDevice && (
-                                <button
-                                  type="button"
-                                  className="text-xs text-ink-muted transition-colors hover:text-ink"
-                                  onClick={() => { setRenameTarget(`device:${device.devicePub}`) }}
-                                >
-                                  Umbenennen
-                                </button>
-                              )
+                          <li key={device.devicePub} className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+                            <InlineEditableName
+                              value={deviceNameFor(device.devicePub) ?? shortId(device.devicePub)}
+                              editing={editingDevice}
+                              canEdit={isOwnDevice}
+                              onEdit={() => setRenameTarget(`device:${device.devicePub}`)}
+                              onSave={(name) => {
+                                void listController.renameDevice(name)
+                                setRenameTarget(null)
+                              }}
+                              onCancel={() => setRenameTarget(null)}
+                              className={isOwnDevice ? 'font-semibold text-ink' : undefined}
+                            />
+                            {isOwnDevice && <span>(dieses Gerät)</span>}
+                            {isOwnDevice && !editingDevice && (
+                              <button
+                                type="button"
+                                className="inline-flex size-7 items-center justify-center rounded-lg text-xs text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                                aria-label="Gerätenamen ändern"
+                                title="Gerätenamen ändern"
+                                onClick={() => setRenameTarget(`device:${device.devicePub}`)}
+                              >
+                                ✏️
+                              </button>
                             )}
                           </li>
                         )

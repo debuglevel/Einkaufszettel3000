@@ -194,6 +194,19 @@ Harold (8ea1) (dieser Nutzer)
 - [x] "Stores" should be "Läden".
 - [x] "Artikel hinzufügen" should be placed above the whole overview and then separated.
 - [x] sort by "Name A-Z, "Name Z-A", "am neusten", "am ältesten", "Kategorie A-Z", "Kategorie Z-A".
+- [ ] Umbenennen should be a pen icon button. If there is a "Inhaber" badge, show it before the badge. Check if it could be a renamed that somehow shows up in-place of the name instead of showing a separate text input.
+- [ ] it seems that the device id gets renamed? or is the device is never shown at all?
+- [ ] always show the device id and the device name together. like:
+Geräte-ID: "Smartphone" 6edf
+(dieses Gerät) "iPad" 5424
+- [ ] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
+
+
+
+## Rename as pen icon with in-place editing (user feedback)
+
+- [x] „Umbenennen“ is a pen icon button, shown before the role badge.
+- [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row.
 
 ## Activity log with human-readable lines (user feedback)
 
