@@ -17,12 +17,12 @@ The features below look finished and have unit tests, but do not work between de
 ## Task 1: Technik view (§8.9)
 Problem: `features/technik/TechnikView.tsx` only reloads local data. "Neu verbinden" and "Jetzt synchronisieren" call `controller.refresh()`, and the sync time is made up.
  
-- [ ] Expose status from `syncController.ts`; add `syncNow()` (version vector exchange).
-- [ ] "Neu verbinden" calls `reconnectSync()`; "Jetzt synchronisieren" calls `syncNow()`.
-- [ ] Show the real last sync time, peers, connection path, relay states (`getRelaySockets()` from `trystero`), device key, ops per type, database size, persistent-storage state, app version and commit hash.
-- [ ] "Diagnose kopieren" includes these values and no secrets.
+- [x] Expose status from `syncController.ts`; add `syncNow()` (version vector exchange).
+- [x] "Neu verbinden" calls `reconnectSync()`; "Jetzt synchronisieren" calls `syncNow()`.
+- [x] Show the real last sync time, peers, connection path, relay states (`getRelaySockets()` from `trystero`), device key, ops per type, database size, persistent-storage state, app version and commit hash.
+- [x] "Diagnose kopieren" includes these values and no secrets.
  
-Done when: two contexts show 1 peer and a last sync time that changes only after real data exchange.
+Done when: ~~two contexts show 1 peer and a last sync time that changes only after real data exchange.~~ **Done** - branch `todo/01-technik-view`, Playwright test `test/technik.spec.ts` (two browser contexts against the local relay `test/relay.ts`).
  
 ## Task 2: Control chain drives sync (§5, §6.1, Phase 10)
 Problems:

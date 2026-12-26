@@ -2,7 +2,8 @@
 
 ## Aktueller Stand (always keep up to date)
 
-- **Fertig:** Phases 0–18 recorded; branch `phase/18-recipe-import` pushed. Phase 19 is now "Feature toggles per social group" (replaces the dropped ShopProvider phase); implementation pending (domain flags, fold rejection).
+- **Fertig:** Phases 0–18 recorded. Phase 19 is now "Feature toggles per social group" (replaces the dropped ShopProvider phase); implementation pending (domain flags, fold rejection).
+- **Fertig:** TODO Task 1 (Technik view, §8.9) on branch `todo/01-technik-view`; acceptance verified with a Playwright test (two contexts, local relay).
 - **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
 - **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
 
@@ -378,3 +379,30 @@
 
 ### Open questions
 - None blocking; the transport delivery follow-ups are tracked in TODO.md.
+
+## TODO Task 1: Technik view (SPEC §8.9)
+
+### Branch `todo/01-technik-view` (pushed)
+
+### Done
+- `src/sync/liveSync.ts` now exposes the real status: peers, connection path (`RTCPeerConnection.getStats()`), last sync time **only after a real data exchange** (ops sent or received), and the signalling relay states from `getRelaySockets()` (polled every 2 s, cleared on leave). `reconnect()` clears the Trystero user identity and waits 500 ms before rejoining, and retries up to three times on `peer-connect-failed` — the previous immediate rejoin left the peers separated.
+- `src/sync/syncController.ts`: `getSyncStatus()` snapshot, new `syncNow()` (version vector exchange via `refresh()`); `subscribeSyncStatus` stays the live channel.
+- `src/features/technik/TechnikView.tsx`: live status subscription instead of local reloads. Shows peers, connection path, relay states (German labels), real last sync time, device public key, ops per type, database size (`navigator.storage.estimate()` + row count), persistent-storage state, app version (`__APP_VERSION__`) and commit hash (`__COMMIT_HASH__`, injected in `vite.config.ts`, overridable via `VITE_COMMIT_HASH`). Buttons: "Neu verbinden" → `reconnectSync()`, "Jetzt synchronisieren" → `syncNow()`, "Diagnose kopieren" → all values, no secrets.
+- Tests: `src/sync/liveSyncStatus.test.ts` (relay state mapping, initial status), `src/features/technik/TechnikView.test.tsx` (German zero/one-peer states, live updates, button wiring, diagnostics without secrets).
+
+### Playwright acceptance (SPEC §14, TODO rule)
+- `test/relay.ts`: local Nostr relay on 127.0.0.1 (REQ, EVENT, CLOSE, EOSE, stores events, filters by kinds, `since`/`until` and `#<tag>`; `limit` supported). No public relay is contacted.
+- `test/technik.spec.ts`: two separate browser contexts with the same pairing secret and the local relay set via localStorage; Chromium launched with `--disable-features=WebRtcHideLocalIpsWithMdns`. Asserts: 1 peer in both contexts, the local relay shown, a last sync time that appears after the initial exchange, **stays unchanged** after "Jetzt synchronisieren" and "Neu verbinden", and changes on B after A adds an item. Run with `npm run test:e2e`.
+- Dev dependencies added (SPEC §2/§14 already prescribe them): `@playwright/test`, `ws`, `@types/ws`. Chromium 1260 downloaded to the Playwright cache.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing `no-console` warnings), `npm test` (225 tests / 34 files pass), `npm run build` (PWA + SW generated), `npm run test:e2e` — 9 consecutive green runs.
+
+### Not verified
+- Real phone, public relays, different networks (unchanged environment limitation).
+- TURN relay path in a real network setup (the connection path label was only seen for direct/local connections).
+- GitHub Actions has no Playwright step (workflow changes need user approval per AGENTS.md).
+
+### PR
+- `gh` auth is unavailable (HTTP 401/exit 127, see blocker at top) — open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/01-technik-view
