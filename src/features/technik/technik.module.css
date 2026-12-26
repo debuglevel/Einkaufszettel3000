@@ -41,3 +41,8 @@
 .technikButtons button {
   flex: 1;
 }
+
+.relayRow {
+  display: block;
+  word-break: break-all;
+}

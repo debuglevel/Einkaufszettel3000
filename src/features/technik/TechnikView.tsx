@@ -1,41 +1,77 @@
 /*
- * Technik view (SPEC section 8.9): Technik view, logging review, backup export/import.
+ * Technik view (SPEC section 8.9): real sync status instead of local reloads.
  *
- * Displays per group: relays configured/connected (per relay), Trystero room
- * peers with connection path (local / direct / TURN via RTCPeerConnection.getStats()),
- * shortened device public key, epoch, ops count per type, pending ops,
- * database size (navigator.storage.estimate() and row counts),
- * persistent-storage state, last sync time per transport, app version and
- * commit hash. Buttons: Neu verbinden, Jetzt synchronisieren, Diagnose kopieren.
+ * Shows per group: peers, connection path, relays and their socket state,
+ * device public key, epoch, ops per type, pending ops, database size
+ * (storage estimate and row count), persistent-storage state, real last sync
+ * time, app version and commit hash. Buttons: Neu verbinden, Jetzt
+ * synchronisieren, Diagnose kopieren (without secrets).
  */
 
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
+import { getSyncStatus, reconnectSync, subscribeSyncStatus, syncNow } from '../../sync/syncController'
+import type { LiveSyncStatus, RelaySocketState } from '../../sync/liveSync'
 import { useLocalList } from '../lists/useLocalList'
 import styles from './technik.module.css'
 
-export interface TechViewGroupData {
-  groupId: string
-  relays: string[]
-  peers: string[]
-  devicePub: string | null
-  epoch: string | null
-  opsCount: Record<string, number>
-  pendingOps: number
-  dbSize: number | null
-  storageState: boolean | null
-  lastSyncAt: number | null
+const RELAY_STATE_LABELS: Record<RelaySocketState, string> = {
+  connecting: 'verbindet',
+  open: 'verbunden',
+  closing: 'trennt',
+  closed: 'getrennt',
 }
 
-export interface TechViewResult {
-  groups: TechViewGroupData[]
-  dbRows: number
-  storageKeys: number
+/** German label for the real last sync time (SPEC §8.9). */
+export function formatLastSync(lastSyncAt: number | null): string {
+  return lastSyncAt === null ? 'nie' : new Date(lastSyncAt).toLocaleString('de-DE')
+}
+
+export function formatBytes(usageBytes: number | null): string {
+  return usageBytes === null ? 'unbekannt' : `${Math.round(usageBytes / 1024)} KB`
+}
+
+export function persistStateLabel(persisted: boolean | null): string {
+  if (persisted === null) return 'nicht unterstützt'
+  return persisted ? 'ja' : 'nein'
+}
+
+export interface DiagnosticsInput {
   appVersion: string
   commitHash: string
-  reconnect(): Promise<void>
-  syncNow(): Promise<void>
-  copyDiagnostics(): Promise<void>
+  devicePublicKey: string | null
+  group: string
+  epoch: string
+  status: LiveSyncStatus
+  opsPerType: Record<string, number>
+  totalOps: number
+  pendingOps: number
+  usageBytes: number | null
+  persisted: boolean | null
+}
+
+/** Diagnostic report for the clipboard; contains no secrets (SPEC §8.9). */
+export function buildDiagnostics(input: DiagnosticsInput): string {
+  const lines = [
+    'Einkaufszettel3000 Diagnose',
+    `App-Version: ${input.appVersion}`,
+    `Commit: ${input.commitHash}`,
+    `Geräteschlüssel: ${input.devicePublicKey ?? 'unbekannt'}`,
+    `Gruppe: ${input.group}`,
+    `Epoche: ${input.epoch}`,
+    `Verbundene Geräte: ${input.status.peers}`,
+    `Verbindungsweg: ${input.status.path ?? 'unbekannt'}`,
+    `Relais: ${input.status.relayStates.length === 0
+      ? 'keine'
+      : input.status.relayStates.map((relay) => `${relay.url} (${RELAY_STATE_LABELS[relay.state]})`).join(', ')}`,
+    `Letzte Synchronisierung: ${formatLastSync(input.status.lastSyncAt)}`,
+    `Ops insgesamt: ${input.totalOps}`,
+    ...Object.entries(input.opsPerType).map(([type, count]) => `Op ${type}: ${count}`),
+    `Offene Chat-Vorgänge: ${input.pendingOps}`,
+    `Datenbankgröße: ${formatBytes(input.usageBytes)} (${input.totalOps} Zeilen)`,
+    `Persistenter Speicher: ${persistStateLabel(input.persisted)}`,
+  ]
+  return lines.join('\n')
 }
 
 export default function TechnikView(): ReactElement {
@@ -44,9 +80,12 @@ export default function TechnikView(): ReactElement {
   const [pendingOps, setPendingOps] = useState<number>(0)
   const [opsCount, setOpsCount] = useState<Record<string, number>>({})
   const [dbRows, setDbRows] = useState<number>(0)
-  const [storageEstimate, setStorageEstimate] = useState<string | null>(null)
-  const [lastSyncLabel, setLastSyncLabel] = useState<string>('nie')
+  const [usageBytes, setUsageBytes] = useState<number | null>(null)
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  const [status, setStatus] = useState<LiveSyncStatus>(() => getSyncStatus())
   const [diagnosticsMessage, setDiagnosticsMessage] = useState<string | null>(null)
+
+  useEffect(() => subscribeSyncStatus(setStatus), [])
 
   useEffect(() => {
     let cancelled = false
@@ -69,11 +108,13 @@ export default function TechnikView(): ReactElement {
         }
       }
       setOpsCount(counts)
-      if (navigator.storage !== undefined && navigator.storage.estimate !== undefined) {
+      if (navigator.storage?.estimate !== undefined) {
         const estimate = await navigator.storage.estimate()
-        if (!cancelled) {
-          setStorageEstimate(estimate.usage !== undefined ? Math.round(estimate.usage / 1024) + ' KB' : null)
-        }
+        if (!cancelled) setUsageBytes(estimate.usage ?? null)
+      }
+      if (navigator.storage?.persisted !== undefined) {
+        const isPersisted = await navigator.storage.persisted()
+        if (!cancelled) setPersisted(isPersisted)
       }
     })()
     return () => {
@@ -81,49 +122,71 @@ export default function TechnikView(): ReactElement {
     }
   }, [controller])
 
-  const reconnect = useCallback(async () => {
-    await controller.refresh()
-    setLastSyncLabel('zurzeit verbunden')
-  }, [controller])
-
-  const syncNow = useCallback(async () => {
-    await controller.refresh()
-    const now = new Date()
-    setLastSyncLabel(now.toLocaleTimeString('de-DE'))
-  }, [controller])
-
   const copyDiagnostics = useCallback(async () => {
-    const lines = [
-      'Einkaufszettel3000 Diagnose',
-      'Geraeteschluessel: ' + (devicePub ?? 'unbekannt'),
-      'Ops insgesamt: ' + dbRows,
-      'Offene Chat-Vorgaenge: ' + pendingOps,
-      'Speichernutzung: ' + (storageEstimate ?? 'unbekannt'),
-    ]
-    const text = lines.join('\n')
+    const text = buildDiagnostics({
+      appVersion: __APP_VERSION__,
+      commitHash: __COMMIT_HASH__,
+      devicePublicKey: devicePub,
+      group: 'temporär (Standardgruppe)',
+      epoch: '–',
+      status,
+      opsPerType: opsCount,
+      totalOps: dbRows,
+      pendingOps,
+      usageBytes,
+      persisted,
+    })
     try {
       await navigator.clipboard.writeText(text)
       setDiagnosticsMessage('Diagnose kopiert.')
     } catch {
-      setDiagnosticsMessage('Kopieren nicht moeglich.')
+      setDiagnosticsMessage('Kopieren nicht möglich.')
     }
-  }, [devicePub, dbRows, pendingOps, storageEstimate])
+  }, [devicePub, status, opsCount, dbRows, pendingOps, usageBytes, persisted])
 
   return (
     <section className={styles.technikSection}>
       <h2 className={styles.technikTitle}>Technik</h2>
       <dl className={styles.technikList}>
         <div>
-          <dt>Geraeteschluessel</dt>
+          <dt>Verbundene Geräte</dt>
+          <dd data-testid="peer-count">{status.peers}</dd>
+        </div>
+        <div>
+          <dt>Verbindungsweg</dt>
+          <dd data-testid="connection-path">{status.path ?? 'unbekannt'}</dd>
+        </div>
+        <div>
+          <dt>Relais</dt>
+          <dd data-testid="relay-states">
+            {status.relayStates.length === 0
+              ? 'keine'
+              : status.relayStates.map((relay) => (
+                <span key={relay.url} className={styles.relayRow}>
+                  {relay.url}: {RELAY_STATE_LABELS[relay.state]}
+                </span>
+              ))}
+          </dd>
+        </div>
+        <div>
+          <dt>Letzte Synchronisierung</dt>
+          <dd data-testid="last-sync">{formatLastSync(status.lastSyncAt)}</dd>
+        </div>
+        <div>
+          <dt>Geräteschlüssel</dt>
           <dd>{devicePub !== null ? devicePub.slice(0, 8) + '…' : 'unbekannt'}</dd>
         </div>
         <div>
           <dt>Gruppe</dt>
-          <dd>temporaer (Standardgruppe)</dd>
+          <dd>temporär (Standardgruppe)</dd>
+        </div>
+        <div>
+          <dt>Epoche</dt>
+          <dd>–</dd>
         </div>
         <div>
           <dt>Ops insgesamt</dt>
-          <dd>{dbRows}</dd>
+          <dd data-testid="ops-total">{dbRows}</dd>
         </div>
         {Object.entries(opsCount).map(([type, count]) => (
           <div key={type}>
@@ -132,20 +195,29 @@ export default function TechnikView(): ReactElement {
           </div>
         ))}
         <div>
-          <dt>Offene Chat-Vorgaenge</dt>
+          <dt>Offene Chat-Vorgänge</dt>
           <dd>{pendingOps}</dd>
         </div>
         <div>
-          <dt>Datenbankgroesse</dt>
-          <dd>{storageEstimate ?? 'unbekannt'}</dd>
+          <dt>Datenbankgröße</dt>
+          <dd data-testid="db-size">{formatBytes(usageBytes)} ({dbRows} Zeilen)</dd>
         </div>
         <div>
-          <dt>Letzte Synchronisierung</dt>
-          <dd>{lastSyncLabel}</dd>
+          <dt>Persistenter Speicher</dt>
+          <dd data-testid="persist-state">{persistStateLabel(persisted)}</dd>
+        </div>
+        <div>
+          <dt>App-Version</dt>
+          <dd data-testid="app-version">{__APP_VERSION__}</dd>
+        </div>
+        <div>
+          <dt>Commit</dt>
+          <dd data-testid="commit-hash">{__COMMIT_HASH__}</dd>
         </div>
       </dl>
+      {status.error !== null && <p role="alert">{status.error}</p>}
       <div className={styles.technikButtons}>
-        <button type="button" onClick={() => void reconnect()}>Neu verbinden</button>
+        <button type="button" onClick={() => void reconnectSync()}>Neu verbinden</button>
         <button type="button" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
         <button type="button" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>

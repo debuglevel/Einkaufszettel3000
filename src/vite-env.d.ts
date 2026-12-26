@@ -6,6 +6,10 @@ interface ImportMeta {
   readonly env: ImportMetaEnv
 }
 
+/** Injected by Vite (vite.config.ts); shown in the Technik view (SPEC §8.9). */
+declare const __APP_VERSION__: string
+declare const __COMMIT_HASH__: string
+
 declare module '*.module.css' {
   const classes: Record<string, string>
   export default classes
