@@ -161,6 +161,8 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
   let reconnectRetries = 0
   /** Device keys announced by peers (SPEC §8.9 peer list). */
   const peerIdentities = new Map<string, string>()
+  /** Ops published while no peer was verified; flushed on the next verification. */
+  const pendingUnsent = new Set<string>()
   /** Peers whose signed hello verified against the control chain (§6.1). */
   const verifiedPeers = new Set<string>()
 
@@ -319,6 +321,7 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
         .catch(fail)
     })
     helloAction.onMessage((data, context) => {
+      void (async () => {
       const event = wireEventSchema.safeParse(data)
       if (!event.success) return
       const freshEvent: Event = {
@@ -346,9 +349,17 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
       peerIdentities.set(context.peerId, freshEvent.pubkey)
       status.error = null
       rebuildPeerDevices()
+      // Ops created while no peer was verified are delivered now.
+      if (pendingUnsent.size > 0) {
+        const unsent = await options.getGroupOps()
+        const toSend = unsent.filter((op) => pendingUnsent.has(op.id))
+        toSend.forEach((op) => pendingUnsent.delete(op.id))
+        await sendInChunks(toSend, context.peerId)
+      }
       sendCtrl(context.peerId).catch(fail)
       sendVector(context.peerId).then(() => updatePath(context.peerId)).catch(fail)
       sendInvites(context.peerId).catch(fail)
+      })().catch(fail)
     })
     ctrlAction.onMessage((data, context) => {
       if (!verifiedPeers.has(context.peerId)) return
@@ -437,8 +448,12 @@ export function createLiveSync(options: LiveSyncOptions): LiveSync {
     publish: async (ops) => {
       const fresh = ops.filter((op) => !broadcast.has(op.id))
       fresh.forEach((op) => broadcast.add(op.id))
-      // Without peers there is nothing to send: the vector exchange covers it on join.
-      if (verifiedPeers.size > 0) await sendInChunks(fresh).catch(fail)
+      if (verifiedPeers.size > 0) {
+        await sendInChunks(fresh).catch(fail)
+      } else {
+        // No verified peer yet: buffered and flushed on the next verification.
+        fresh.forEach((op) => pendingUnsent.add(op.id))
+      }
     },
     refresh: () => (verifiedPeers.size > 0 ? sendVector().catch(fail) : reconnect()),
     reconnect,

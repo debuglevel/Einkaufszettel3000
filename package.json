@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:relays": "node scripts/check-relays.mjs"
   },
   "dependencies": {
     "nostr-tools": "^2.26.1",

@@ -513,3 +513,28 @@
 ### PR
 - `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
   https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/task2-control-sync
+
+## TODO Task 3: Nostr mailbox (SPEC §6.2)
+
+### Branch `todo/task3-mailbox` (stacked on `todo/task2-control-sync`, pushed)
+
+### Done
+- `src/sync/mailbox.ts` rewritten as a real transport around `SimplePool` (nostr-tools/pool): kind 30078 events are **published** and **subscribed**; the old sign-and-discard stub is gone.
+- **Chunks**: each chunk is a complete JSON document `{control?: SignedEvent[], ops: SignedEvent[]}` of at most 24 KB plaintext (the byte-wise splitter that could cut UTF-8 and JSON in half is replaced by an entry-wise packer); chunks are keyed by (outer author, `d` tag) and replaceable — the reader keeps the newest per pair.
+- **Content**: whole signed events are published (ops **and** control entries), not `op.content` strings; the reader verifies outer and inner signatures and zod-validates everything.
+- **Expiration** tag is Unix seconds as a string (NIP-40), 90 days.
+- **Outer key**: random per device and epoch (`src/crypto/mailboxKey.ts`, meta `mailbox-key:<groupId>`), so relays cannot link groups.
+- **Publishing**: all of this device's own ops are read from the database (debounce argument dropped), debounced 5 s, flushed on `visibilitychange` hidden and on foreground, republished when the last publish is older than 7 days. Ops count as **sent only after a relay accepted the chunk** (`Promise.any` over the per-relay publications) — that confirmation feeds the chat "noch nicht gesendet" state.
+- **Reading**: on start (`querySync`), on foreground, on reconnect (restart) and by subscription while open; control entries are merged before the ops; both are validated (`validateOp`) and permission-checked (`canApplyOp`) before they are stored.
+- **Coordinator**: `syncEngine.ts` and its tests are **removed**; `syncController` now coordinates both transports (live sync + mailbox) over the one group context.
+- **Relay check script** (`scripts/check-relays.mjs`, `npm run check:relays`): publishes a short-lived kind-30078 test event per relay and reads it back. Result of the run on 2026-12-26: **nos.lol, relay.primal.net and nostr.mom accept and return kind 30078**; relay.damus.io (connection failure) and relay.nostr.band (timeout) were unreachable, nostr.wine is restricted (sign-up required). The mailbox defaults to damus.io, nos.lol, primal.net and nostr.mom per SPEC §6.2.
+- Fix found by the acceptance test: ops published while **no peer was verified** were marked as broadcast but never sent (they only reached peers through the mailbox); live sync now buffers them and flushes on the next verified hello.
+
+### Done-when (Playwright, `test/mailbox.spec.ts`, local relay)
+- Setup via the Task 2 flow (A invites, B joins), B closes the page, A adds „Butter“, A closes; B reopens and receives „Butter“ from the mailbox alone. Green; the full e2e suite (3 specs) passed twice.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (240/240, 35 files), `npm run build` OK.
+
+### Not verified
+- Real phone and real public relays end-to-end (the relay check script covers single-relay publish/read only); multi-device mailbox timing on slow networks.

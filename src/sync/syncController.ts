@@ -19,6 +19,21 @@ import { createControlRepository } from '../data/controlRepository'
 import type { StoredInvite } from './joinFlow'
 import { readStoredInvites, removeExpiredInvites, storeInvite, storeJoinRequest } from './joinFlow'
 import { closeInviteRoom, openInviteRoom } from './inviteRoom'
+import { createMailboxCoordinator } from './mailbox'
+import type { MailboxCoordinator } from './mailbox'
+import { loadOrCreateMailboxSigner } from '../crypto/mailboxKey'
+import { validateOp } from '../domain/ops'
+import type { OpBody } from '../domain/types'
+import { createLogger } from '../lib/createLogger'
+
+const mailboxLog = createLogger('relay')
+/** SPEC §6.2: at least four relays, configurable via the settings (§8.10). */
+const DEFAULT_MAILBOX_RELAYS = [
+  'wss://relay.damus.io',
+  'wss://nos.lol',
+  'wss://relay.primal.net',
+  'wss://nostr.mom',
+]
 
 const channel = (): string => import.meta.env.VITE_CHANNEL ?? 'live'
 const key = (name: string): string => `einkaufszettel3000.${channel()}.${name}`
@@ -26,6 +41,7 @@ const PENDING_CHAT_KEY = 'chat-pending-message-ids'
 const APP_ID = `einkaufszettel3000-${channel()}`
 
 let sync: LiveSync | null = null
+let mailbox: MailboxCoordinator | null = null
 let starting: Promise<void> | null = null
 let currentGroupId: string | null = null
 let controlState: ControlState = emptyControlState()
@@ -85,6 +101,26 @@ async function confirmDelivered(ops: SignedOp[]): Promise<void> {
     if (!Array.isArray(pending)) return
     await database.meta.put({ key: PENDING_CHAT_KEY, value: pending.filter((id) => !ids.has(id as string)) })
   })
+}
+
+/** Applies ops received from the mailbox (validated and permission-checked). */
+async function ingestExternalOps(ops: SignedOp[], groupId: string): Promise<void> {
+  const database = getAppDatabase()
+  const repository = createOpsRepository(database)
+  const known = new Set((await getOpsByGroup(database, groupId)).map((op) => op.id))
+  const fresh = ops.filter((op) => {
+    if (known.has(op.id)) return false
+    const result = validateOp(op, groupId, Date.now())
+    if (!(result.ok || result.reason === 'too-far-in-future')) return false
+    try {
+      const body = JSON.parse(op.content) as OpBody
+      if (!canApplyOp(controlState, op.pubkey, body)) return false
+    } catch {
+      return false
+    }
+    return true
+  })
+  if (fresh.length > 0) await repository.bulkPutOps(fresh)
 }
 
 async function loadControlState(): Promise<void> {
@@ -194,6 +230,31 @@ async function create(): Promise<void> {
     },
   })
   await refreshInviteRooms()
+
+  // Store-and-forward mailbox (SPEC §6.2): publish own ops + control entries,
+  // read and subscribe. Control entries are merged before the ops.
+  const signerSecretKey = await loadOrCreateMailboxSigner(database, context.groupId)
+  mailbox = createMailboxCoordinator({
+    database,
+    signerSecretKey,
+    groupId: context.groupId,
+    payloadKey: context.derivations.payloadKey,
+    mailboxTopic: context.derivations.mailboxTopic,
+    relayUrls: getConfiguredRelayUrls() ?? DEFAULT_MAILBOX_RELAYS,
+    getOwnOps: async () =>
+      (await getOpsByGroup(database, context.groupId)).filter((op) => op.pubkey === device.devicePub),
+    getControlEntries: () => controlRepository.getAllControlEntries(),
+    onControlEntries: async (entries) => {
+      await controlRepository.bulkPutControlEntries(entries)
+      await loadControlState()
+    },
+    onOps: (ops) => ingestExternalOps(ops, context.groupId),
+    onOpsConfirmed: (ops) => { void confirmDelivered(ops) },
+    onLog: (message) => { mailboxLog.info(message) },
+  })
+  await mailbox.start().catch((cause: unknown) => {
+    mailboxLog.warn(`mailbox start failed: ${String(cause)}`)
+  })
 }
 
 export function startSync(): Promise<void> {
@@ -202,7 +263,9 @@ export function startSync(): Promise<void> {
   const database = getAppDatabase()
   liveQuery(() => database.ops.toArray()).subscribe((ops) => {
     if (currentGroupId === null) return
-    void sync?.publish(ops.filter((op) => opGroupId(op) === currentGroupId))
+    const groupOps = ops.filter((op) => opGroupId(op) === currentGroupId)
+    void sync?.publish(groupOps)
+    mailbox?.schedulePublish()
   })
   // When a group appears (first genesis) or control entries arrive, restart so
   // the transport and the authorisation state follow the control chain.
@@ -211,11 +274,18 @@ export function startSync(): Promise<void> {
       const context = await loadGroupContext(getAppDatabase()).catch(() => null)
       await loadControlState()
       if (context === null) return
+      mailbox?.schedulePublish()
       if (sync === null) await restartSync()
     })()
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void sync?.refresh()
+    if (document.visibilityState === 'visible') {
+      void sync?.refresh()
+      void mailbox?.publishNow().catch(() => {})
+    } else {
+      // Flush the mailbox when the app goes to the background (SPEC §6.2).
+      void mailbox?.publishNow().catch(() => {})
+    }
   })
   window.addEventListener('online', () => { void sync?.reconnect() })
   return starting
@@ -225,6 +295,8 @@ export async function restartSync(): Promise<void> {
   await starting
   await sync?.stop()
   sync = null
+  await mailbox?.stop()
+  mailbox = null
   await create()
 }
 
