@@ -4,3 +4,5 @@ dist/
 .env
 *.env.*
 tsconfig.tsbuildinfo
+test-results/
+playwright-report/
