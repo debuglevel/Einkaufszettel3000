@@ -53,6 +53,7 @@ function InlineEditableName(props: {
       }}
       onBlur={() => props.onSave(draft)}
       aria-label="Neuer Name"
+      placeholder="Name"
       autoFocus
     />
   )
@@ -200,7 +201,7 @@ export default function GroupView(): ReactElement {
                         return (
                           <li key={device.devicePub} className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                             <InlineEditableName
-                              value={deviceNameFor(device.devicePub) ?? shortId(device.devicePub)}
+                              value={deviceNameFor(device.devicePub) ?? ''}
                               editing={editingDevice}
                               canEdit={isOwnDevice}
                               onEdit={() => setRenameTarget(`device:${device.devicePub}`)}
@@ -211,6 +212,7 @@ export default function GroupView(): ReactElement {
                               onCancel={() => setRenameTarget(null)}
                               className={isOwnDevice ? 'font-semibold text-ink' : undefined}
                             />
+                            <span>({shortId(device.devicePub)})</span>
                             {isOwnDevice && <span>(dieses Gerät)</span>}
                             {isOwnDevice && !editingDevice && (
                               <button

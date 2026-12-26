@@ -200,13 +200,13 @@ Harold (8ea1) (dieser Nutzer)
 Geräte-ID: "Smartphone" 6edf
 (dieses Gerät) "iPad" 5424
 - [ ] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
-
+- [ ] the chat bubbles are good now. but the time should be on the same line as the last line of the chat message - not on a new line.
 
 
 ## Rename as pen icon with in-place editing (user feedback)
 
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
-- [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row.
+- [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
 ## Activity log with human-readable lines (user feedback)
 
