@@ -209,6 +209,12 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## First-start onboarding (user feedback)
+
+- [x] On the first start (no group) the app asks: „Alleine verwenden“ (create a new social group, group name editable) or „Gruppe beitreten“. Joining offers the QR-code camera scan (platform BarcodeDetector, graceful hint + link entry where unsupported) and the manual link field; both route into the existing join flow. The automatic silent genesis is suppressed while the choice is open (join-pending marker) and sync starts as soon as a group appears.
+- [x] The automatic genesis creation now happens only after the explicit choice; the acceptance tests bootstrap the solo group through the onboarding.
+- [ ] Not verified on a real phone: the camera scan with the OS camera permission dialog.
+
 ## Leave group and wipe device (user feedback)
 
 - [x] New „Gefahrenzone“ card in the Technik view: „Gerät abmelden und Daten löschen“ with a two-step confirmation. It appends the `device.remove` control entry (self-removal is allowed, SPEC §5.3), publishes it strictly — the new `publishNowStrict` throws when no relay accepted the chunks, so an offline device never wipes itself — and only then destroys all local data (IndexedDB, channel localStorage keys + theme, sessionStorage, caches) and reloads. Retrying after a failed publish works (the entry is not appended twice).

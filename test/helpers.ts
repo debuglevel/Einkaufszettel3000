@@ -11,6 +11,18 @@ export async function useLocalRelay(context: BrowserContext, relayUrl: string): 
 export async function openApp(context: BrowserContext, path = '/'): Promise<Page> {
   const page = await context.newPage()
   await page.goto(path)
+  // First start (user feedback): the app asks whether to create a group or join one.
+  // The acceptance tests bootstrap the solo group when the onboarding appears.
+  if (!path.includes('#/join/')) {
+    const soloButton = page.getByTestId('onboarding-solo')
+    try {
+      await soloButton.waitFor({ state: 'visible', timeout: 5_000 })
+      await soloButton.click()
+      await page.getByLabel('Artikel hinzufügen').waitFor({ timeout: 30_000 })
+    } catch {
+      // A group already exists on this device: no onboarding is shown.
+    }
+  }
   return page
 }
 
