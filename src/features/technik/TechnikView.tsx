@@ -305,7 +305,7 @@ export default function TechnikView(): ReactElement {
       </dl>
       {status.error !== null && <p className="font-semibold text-danger" role="alert">{status.error}</p>}
       <div className="flex gap-2">
-        <button type="button" className="btn btn-soft flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
         <button type="button" className="btn btn-primary flex-1" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
         <button type="button" className="btn btn-secondary flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>
@@ -325,7 +325,7 @@ export default function TechnikView(): ReactElement {
             <option value="warn">Ab Warnung</option>
             <option value="error">Nur Fehler</option>
           </select>
-          <button type="button" className="btn btn-soft ml-auto" onClick={() => void copyLog()}>Log kopieren</button>
+          <button type="button" className="btn btn-secondary ml-auto" onClick={() => void copyLog()}>Log kopieren</button>
         </div>
         <ul className="mt-2 max-h-72 overflow-y-auto font-mono text-xs leading-relaxed">
           {filteredLogEntries.map((entry, index) => (

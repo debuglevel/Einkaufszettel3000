@@ -151,26 +151,23 @@
     background-color: color-mix(in srgb, var(--app-primary-soft) 80%, var(--app-primary));
   }
 
+  /* Swapped with the former soft design (user feedback): tinted, no border. */
   .btn-secondary {
-    background-color: var(--app-card);
-    border: 1px solid var(--app-line);
-    color: var(--app-ink);
+    background-color: var(--app-primary-soft);
+    color: var(--app-primary);
   }
 
   .btn-secondary:hover {
-    background-color: var(--app-canvas);
-    border-color: var(--app-primary);
+    background-color: color-mix(in srgb, var(--app-primary-soft) 80%, var(--app-primary));
   }
 
   .btn-secondary-danger {
-    background-color: var(--app-card);
-    border: 1px solid var(--app-line);
+    background-color: color-mix(in srgb, var(--app-danger) 12%, var(--app-card));
     color: var(--app-danger);
   }
 
   .btn-secondary-danger:hover {
-    border-color: var(--app-danger);
-    background-color: color-mix(in srgb, var(--app-danger) 8%, var(--app-card));
+    background-color: color-mix(in srgb, var(--app-danger) 20%, var(--app-card));
   }
 
   .card {

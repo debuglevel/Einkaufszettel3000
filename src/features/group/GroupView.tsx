@@ -26,7 +26,12 @@ const ROLE_LABELS: Record<'owner' | 'admin' | 'member', string> = {
  * (Enter or blur saves, Escape cancels) instead of a separate text row.
  */
 function InlineEditableName(props: {
-  value: string
+  /** The stored name; null when not set yet. */
+  raw: string | null
+  /** Shown instead of the name when it is not set (non-editing state only). */
+  fallback?: string
+  /** Formats the non-editing display (e.g. quoted device names). */
+  formatValue?: (name: string) => string
   editing: boolean
   canEdit: boolean
   onEdit(): void
@@ -34,13 +39,16 @@ function InlineEditableName(props: {
   onCancel(): void
   className?: string
 }): ReactElement {
-  const [draft, setDraft] = useState(props.value)
+  const [draft, setDraft] = useState(props.raw ?? '')
   useEffect(() => {
-    if (props.editing) setDraft(props.value)
-  }, [props.editing, props.value])
+    if (props.editing) setDraft(props.raw ?? '')
+  }, [props.editing, props.raw])
 
   if (!props.editing) {
-    return <span className={props.className}>{props.value}</span>
+    const display = props.raw === null
+      ? (props.fallback ?? '')
+      : (props.formatValue !== undefined ? props.formatValue(props.raw) : props.raw)
+    return <span className={props.className}>{display}</span>
   }
   return (
     <input
@@ -162,14 +170,14 @@ export default function GroupView(): ReactElement {
                 const isOwnMember = memberDevices.some((device) => device.devicePub === group.ownDevicePub)
                 const creationDevice = memberDevices[0]?.devicePub ?? null
                 const profileName = listController.state?.profiles[member.memberId]?.name ?? null
-                const memberName = profileName ?? member.name ?? 'Unbekannter'
                 const memberSuffix = ` (${shortId(creationDevice)})${isOwnMember ? ' (dieser Nutzer)' : ''}`
                 const editingMember = isOwnMember && renameTarget === `member:${member.memberId}`
                 return (
                   <li key={member.memberId} className="py-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <InlineEditableName
-                        value={memberName}
+                        raw={profileName ?? member.name ?? null}
+                        fallback="Unbekannter"
                         editing={editingMember}
                         canEdit={isOwnMember}
                         onEdit={() => setRenameTarget(`member:${member.memberId}`)}
@@ -201,7 +209,8 @@ export default function GroupView(): ReactElement {
                         return (
                           <li key={device.devicePub} className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
                             <InlineEditableName
-                              value={deviceNameFor(device.devicePub) ?? ''}
+                              raw={deviceNameFor(device.devicePub)}
+                              formatValue={(name) => `„${name}“`}
                               editing={editingDevice}
                               canEdit={isOwnDevice}
                               onEdit={() => setRenameTarget(`device:${device.devicePub}`)}
@@ -212,7 +221,7 @@ export default function GroupView(): ReactElement {
                               onCancel={() => setRenameTarget(null)}
                               className={isOwnDevice ? 'font-semibold text-ink' : undefined}
                             />
-                            <span>({shortId(device.devicePub)})</span>
+                            <span className="font-mono">{shortId(device.devicePub)}</span>
                             {isOwnDevice && <span>(dieses Gerät)</span>}
                             {isOwnDevice && !editingDevice && (
                               <button
@@ -261,7 +270,7 @@ export default function GroupView(): ReactElement {
                 {qrDataUrl !== null && <img className="mx-auto block rounded-2xl border border-line" src={qrDataUrl} alt="Einladungs-QR-Code" width={220} height={220} />}
                 <p className="break-all rounded-xl bg-canvas p-2 text-xs text-ink-muted">{group.invite.link}</p>
                 <div className="flex gap-2">
-                  <button type="button" className="btn btn-soft flex-1" onClick={() => void copyInviteLink()}>Link kopieren</button>
+                  <button type="button" className="btn btn-secondary flex-1" onClick={() => void copyInviteLink()}>Link kopieren</button>
                   {canShare && (
                     <button type="button" className="btn btn-secondary flex-1" onClick={() => void shareInviteLink()}>Teilen</button>
                   )}

@@ -99,13 +99,16 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
                     <span className="font-semibold">{message.authorName}</span>
                     <span>{message.authorDeviceName ?? message.authorDevicePub.slice(0, 4)}</span>
                   </div>
-                  <p className="mt-1 break-words">{message.text}</p>
-                  <div className={`mt-1 flex justify-end gap-2 text-[0.65rem] ${own ? 'text-white/80' : 'text-ink-muted'}`}>
-                    {notSent && <span>noch nicht gesendet</span>}
-                    <span>
-                      {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+                  <p className="mt-1 break-words whitespace-pre-wrap">
+                    {/* Time on the same line as the last text line (WhatsApp style). */}
+                    <span className={`float-right ml-2 inline-flex items-center gap-1 text-[0.65rem] ${own ? 'text-white/80' : 'text-ink-muted'}`}>
+                      {notSent && <span>noch nicht gesendet ·</span>}
+                      <span>
+                        {new Date(message.createdAtMs).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}
+                      </span>
                     </span>
-                  </div>
+                    {message.text}
+                  </p>
                 </div>
               </div>
             </div>

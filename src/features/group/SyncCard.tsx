@@ -37,7 +37,7 @@ export default function SyncCard(): ReactElement {
           <input className="field" aria-label="TURN-Adresse" placeholder="turn:openrelay.metered.ca:80" value={turn.url} onChange={(e) => setTurn({ ...turn, url: e.target.value })} />
           <input className="field" aria-label="TURN-Benutzer" placeholder="openrelayproject" value={turn.user} onChange={(e) => setTurn({ ...turn, user: e.target.value })} />
           <input className="field" aria-label="TURN-Passwort" placeholder="openrelayproject" type="password" value={turn.password} onChange={(e) => setTurn({ ...turn, password: e.target.value })} />
-          <button type="submit" className="btn btn-soft">Speichern</button>
+          <button type="submit" className="btn btn-secondary">Speichern</button>
         </form>
       </details>
     </div>

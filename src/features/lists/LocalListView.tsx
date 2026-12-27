@@ -313,7 +313,7 @@ export default function LocalListView() {
           role="status"
         >
           <span>Abgehakt.</span>
-          <button type="button" className="btn btn-soft min-h-10 px-3 text-sm" onClick={handleUndo}>Rückgängig</button>
+          <button type="button" className="btn btn-secondary min-h-10 px-3 text-sm" onClick={handleUndo}>Rückgängig</button>
         </div>
       ) : null}
 
@@ -366,8 +366,8 @@ export default function LocalListView() {
               </div>
             )}
             <div className="mt-4 flex justify-center gap-2">
-              <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
-              <button type="button" className="btn btn-soft flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
             </div>
             <input
               type="text"

@@ -201,12 +201,20 @@ Geräte-ID: "Smartphone" 6edf
 (dieses Gerät) "iPad" 5424
 - [ ] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
 - [ ] the chat bubbles are good now. but the time should be on the same line as the last line of the chat message - not on a new line.
+- [ ] the own chat bubbles are invisible (or white on white)
 
 
 ## Rename as pen icon with in-place editing (user feedback)
 
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
+
+## Button set, device labels and chat time (user feedback)
+
+- [x] Only `btn-primary` and `btn-secondary` are used: the `soft` design is removed and the `secondary` design swapped with it (secondary is now the tinted style); danger buttons become a tinted secondary-danger variant.
+- [x] Device rows always show device name and device id together in the form „Smartphone“ 6edf (unnamed devices show only the id), plus „(dieses Gerät)“ on the own device.
+- [x] Chat: the time sits on the same line as the last line of the message (wrapped text flows around it), together with „noch nicht gesendet“.
+- [x] Pen-icon rename and in-place editing re-verified on the Gruppe view (pen before the role badge; name edits in place).
 
 ## Activity log with human-readable lines (user feedback)
 
