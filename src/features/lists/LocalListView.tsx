@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactElement } from 'react'
 import { useLocalList } from './useLocalList'
 import { selectList, selectOpenItems, selectCheckedItems } from '../../domain/selectors'
 import { sortItems } from '../../domain/sort'
@@ -11,6 +12,11 @@ import { parseHlc } from '../../domain/hlc'
 import { chatTimeAgoLabel } from '../../domain/selectors'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
+import { loadGrouping, saveGrouping } from '../../lib/settings'
+import type { GroupingSetting } from '../../lib/settings'
+import { groupItems } from '../../domain/grouping'
+import type { ItemGroupNode } from '../../domain/grouping'
+import GroupingView from '../grouping/GroupingView'
 import { DEFAULT_LIST_ID } from '../../data/localListStore'
 import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
@@ -21,6 +27,59 @@ import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
 import InlineEditableName from '../../ui/InlineEditableName'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
+
+/** A grouping node rendered as heading plus either nested groups or a tile grid. */
+function TileGroup(props: {
+  group: ItemGroupNode
+  depth: number
+  onTapCheck: boolean
+  onCheck: (itemId: string) => void
+  onOpenDetail: (itemId: string) => void
+  onOpenMenu: (itemId: string) => void
+}): ReactElement {
+  const heading = props.depth === 0
+    ? 'text-sm font-bold'
+    : 'text-xs font-bold text-ink-muted'
+  return (
+    <section>
+      <h3 className={heading}>
+        {props.group.emoji !== null ? `${props.group.emoji} ` : ''}{props.group.label}
+      </h3>
+      {props.group.subgroups.length > 0 ? (
+        <div className="mt-2 flex flex-col gap-3">
+          {props.group.subgroups.map((subgroup) => (
+            <TileGroup
+              key={subgroup.label}
+              group={subgroup}
+              depth={props.depth + 1}
+              onTapCheck={props.onTapCheck}
+              onCheck={props.onCheck}
+              onOpenDetail={props.onOpenDetail}
+              onOpenMenu={props.onOpenMenu}
+            />
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-2 grid grid-cols-2 gap-3">
+          {props.group.items.map((item) => (
+            <ListTile
+              key={item.itemId}
+              itemId={item.itemId}
+              name={item.name}
+              qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+              qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+              categoryId={item.categoryId}
+              onTapCheck={props.onTapCheck}
+              onCheck={props.onCheck}
+              onOpenDetail={props.onOpenDetail}
+              onOpenMenu={props.onOpenMenu}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
 
 /** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
 function checkedAgoLabel(item: ItemState): string {
@@ -51,6 +110,13 @@ export default function LocalListView() {
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [renamingListId, setRenamingListId] = useState<string | null>(null)
+  const [groupings, setGroupings] = useState<GroupingSetting[]>(() => loadGrouping())
+  const [groupingOpen, setGroupingOpen] = useState(false)
+
+  const updateGroupings = (next: GroupingSetting[]): void => {
+    setGroupings(next)
+    saveGrouping(next)
+  }
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
@@ -213,6 +279,14 @@ export default function LocalListView() {
           <button
             type="button"
             className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+            onClick={() => setGroupingOpen(true)}
+            aria-label="Gruppierung konfigurieren"
+          >
+            Gruppierung
+          </button>
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
             onClick={() => setListFilterOpen((previous) => !previous)}
             aria-label="Listenfilter öffnen"
           >
@@ -307,22 +381,44 @@ export default function LocalListView() {
         </div>
       ) : null}
 
-      <ul className="grid grid-cols-2 gap-3">
-        {displayedItems.map((item) => (
-          <ListTile
-            key={item.itemId}
-            itemId={item.itemId}
-            name={item.name}
-            qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
-            qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
-            categoryId={item.categoryId}
-            onTapCheck={tapBehaviour === 'check'}
-            onCheck={(itemId) => void handleCheck(itemId)}
-            onOpenDetail={(itemId) => void openDetail(itemId)}
-            onOpenMenu={(itemId) => setMenuItemId(itemId)}
-          />
-        ))}
-      </ul>
+      {(() => {
+        const enabledGroupingKinds = groupings.filter((grouping) => grouping.enabled).map((grouping) => grouping.kind)
+        if (enabledGroupingKinds.length === 0 || visibleItems.length === 0) {
+          return (
+            <ul className="grid grid-cols-2 gap-3">
+              {displayedItems.map((item) => (
+                <ListTile
+                  key={item.itemId}
+                  itemId={item.itemId}
+                  name={item.name}
+                  qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+                  qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+                  categoryId={item.categoryId}
+                  onTapCheck={tapBehaviour === 'check'}
+                  onCheck={(itemId) => void handleCheck(itemId)}
+                  onOpenDetail={(itemId) => void openDetail(itemId)}
+                  onOpenMenu={(itemId) => setMenuItemId(itemId)}
+                />
+              ))}
+            </ul>
+          )
+        }
+        return (
+          <div className="flex flex-col gap-3">
+            {groupItems(visibleItems, enabledGroupingKinds, (listId) => state.lists[listId]?.name ?? listId).map((group) => (
+              <TileGroup
+                key={group.label}
+                group={group}
+                depth={0}
+                onTapCheck={tapBehaviour === 'check'}
+                onCheck={(itemId) => void handleCheck(itemId)}
+                onOpenDetail={(itemId) => void openDetail(itemId)}
+                onOpenMenu={(itemId) => setMenuItemId(itemId)}
+              />
+            ))}
+          </div>
+        )
+      })()}
 
 
       {visibleCheckedItems.length > 0 ? (
@@ -391,6 +487,14 @@ export default function LocalListView() {
             closeDetail()
           }}
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}
+        />
+      ) : null}
+
+      {groupingOpen ? (
+        <GroupingView
+          groupings={groupings}
+          onChange={updateGroupings}
+          onClose={() => setGroupingOpen(false)}
         />
       ) : null}
 

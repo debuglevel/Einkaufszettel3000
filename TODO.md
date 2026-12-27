@@ -209,6 +209,11 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Grouping configuration (user feedback)
+
+- [x] A „Gruppierung“ button next to „Listen“ in the overview header opens a new full-screen view where the groupings „Nach Liste“ and „Nach Kategorie“ can be enabled/disabled and reordered (up/down). The configuration persists locally (zod-validated).
+- [x] With groupings enabled, the overview renders hierarchical group headings (list names alphabetically, categories in aisle order) with the tiles below; nested grouping applies in the configured order. The „Abgehakt“ section stays ungrouped.
+
 ## Item history („Verlauf“) fixed (user feedback)
 
 - [x] The history was always empty: it parsed the op content with a nested `body.hlc` that never exists (the content is the flat signed op body). Now it reads the real shape, so entries appear.

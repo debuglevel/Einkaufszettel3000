@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { ListSelection } from '../domain/listFilter'
 import { listSelectionToString, parseListSelection } from '../domain/listFilter'
 
@@ -93,5 +94,76 @@ export function saveLastTab(tab: string): void {
     localStorage.setItem(tabKey(), tab)
   } catch {
     // localStorage may be unavailable in private mode
+  }
+}
+
+/** Grouping configuration (user feedback): which groupings exist and in which order they apply. */
+export type GroupingKind = 'list' | 'category'
+
+export interface GroupingSetting {
+  kind: GroupingKind
+  enabled: boolean
+}
+
+/** Both groupings, disabled by default, in their default order. */
+export const DEFAULT_GROUPING: readonly GroupingSetting[] = [
+  { kind: 'list', enabled: false },
+  { kind: 'category', enabled: false },
+]
+
+/** Grouping configuration key (local only). */
+export function groupingKey(): string {
+  const channel = import.meta.env.VITE_CHANNEL ?? 'live'
+  return `einkaufszettel3000.${channel}.grouping`
+}
+
+const groupingSchema = z.array(
+  z.object({ kind: z.enum(['list', 'category']), enabled: z.boolean() }),
+)
+
+/** Normalises a parsed list: known kinds only, each kind exactly once, missing kinds appended disabled. */
+function normaliseGrouping(value: unknown): GroupingSetting[] {
+  const result = groupingSchema.safeParse(value)
+  const stored = result.success ? result.data : []
+  const normalized: GroupingSetting[] = []
+  for (const kind of ['list', 'category'] as const) {
+    const entry = stored.find((setting) => setting.kind === kind)
+    normalized.push({ kind, enabled: entry?.enabled ?? false })
+  }
+  // The stored order wins (reordered by the user); unknown entries are dropped.
+  const ordered: GroupingSetting[] = []
+  for (const entry of stored) {
+    const match = normalized.find((setting) => setting.kind === entry.kind)
+    if (match !== undefined && !ordered.includes(match)) {
+      ordered.push(match)
+    }
+  }
+  for (const setting of normalized) {
+    if (!ordered.includes(setting)) {
+      ordered.push(setting)
+    }
+  }
+  return ordered
+}
+
+/** Load the grouping configuration; invalid data falls back to the default. */
+export function loadGrouping(): GroupingSetting[] {
+  try {
+    const stored = localStorage.getItem(groupingKey())
+    if (stored !== null) {
+      return normaliseGrouping(JSON.parse(stored))
+    }
+  } catch {
+    // localStorage may be unavailable or the stored value malformed
+  }
+  return [...DEFAULT_GROUPING]
+}
+
+/** Persist the grouping configuration. */
+export function saveGrouping(groupings: readonly GroupingSetting[]): void {
+  try {
+    localStorage.setItem(groupingKey(), JSON.stringify(groupings))
+  } catch {
+    // ignore storage errors
   }
 }
