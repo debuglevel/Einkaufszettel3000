@@ -25,6 +25,52 @@ export interface ItemDetailViewProps {
   onUpdateDetails(fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string }): void
 }
 
+const ACTION_LABELS: Record<ItemHistoryEntry['action'], string> = {
+  create: 'Erstellt',
+  check: 'Gekauft',
+  uncheck: 'Zurückgeholt',
+  update: 'Geändert',
+  delete: 'Gelöscht',
+  restore: 'Wiederhergestellt',
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  qty: 'Menge',
+  atHome: 'Zuhause',
+  note: 'Notiz',
+  categoryId: 'Kategorie',
+  listId: 'Liste',
+}
+
+/** “Anna (Smartphone)”, device name only, or the short device id as last resort. */
+function whoLabel(entry: ItemHistoryEntry): string {
+  if (entry.memberName !== null) {
+    return entry.deviceName !== null && entry.deviceName !== entry.memberName
+      ? `${entry.memberName} (${entry.deviceName})`
+      : entry.memberName
+  }
+  return entry.deviceName ?? entry.devicePub.slice(0, 4)
+}
+
+/** Human summary of what changed (quantity, note, which fields). */
+function entryDetail(entry: ItemHistoryEntry): string | null {
+  const parts: string[] = []
+  if (entry.qty !== null) {
+    parts.push(`Menge ${entry.qty.amount} ${unitDisplay(entry.qty.unit)}`)
+  }
+  if (entry.note !== null) {
+    parts.push(`Notiz „${entry.note}“`)
+  }
+  for (const field of entry.changedFields) {
+    const label = FIELD_LABELS[field]
+    if (label !== undefined && !parts.some((part) => part.startsWith(label))) {
+      parts.push(label)
+    }
+  }
+  return parts.length === 0 ? null : parts.join(', ')
+}
+
 /** Detail view for an item (SPEC §8.5) with editable Menge, Notiz, Kategorie and Liste. */
 export default function ItemDetailView(props: ItemDetailViewProps): ReactElement {
   const { item, history, onClose, onCheck, onSetAtHome, onUpdateDetails, lists } = props
@@ -179,10 +225,18 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
 
         <details className="mt-4">
           <summary className="cursor-pointer font-semibold">Verlauf</summary>
-          <ul className="ml-4 mt-2 list-disc text-sm text-ink-muted">
-            {history.map((entry) => (
-              <li key={entry.time}>{entry.action}</li>
-            ))}
+          <ul className="ml-4 mt-2 list-disc space-y-1 text-sm text-ink-muted">
+            {history.map((entry) => {
+              const detail = entryDetail(entry)
+              return (
+                <li key={entry.eventId}>
+                  <span className="font-semibold text-ink">{ACTION_LABELS[entry.action]}</span>
+                  {detail !== null ? `: ${detail}` : ''}
+                  {' — '}
+                  {whoLabel(entry)}, {entry.time}
+                </li>
+              )
+            })}
           </ul>
         </details>
       </div>

@@ -209,6 +209,11 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Item history („Verlauf“) fixed (user feedback)
+
+- [x] The history was always empty: it parsed the op content with a nested `body.hlc` that never exists (the content is the flat signed op body). Now it reads the real shape, so entries appear.
+- [x] Entries show what happened in German (Erstellt/Gekauft/Zurückgeholt/Geändert/Gelöscht/Wiederhergestellt) plus details (new quantity, note, which fields changed), when (full date+time), and by whom: person name with device name (“Anna (Smartphone)”), device name only, or the short device id as last resort. Stable event-id list keys replace the colliding time keys.
+
 ## Checked items as tiles (user feedback)
 
 - [x] The "Abgehakt" section uses the same square tiles as the open items, but with a gray background, struck-through name and the relative checked time as subtitle; tapping a checked tile un-checks it (undo), the menu still offers delete.

@@ -219,16 +219,40 @@ export function useLocalList(): LocalListController {
     }
   }, [pendingStore, openStore, setError])
 
+  /** Maps every known device pubkey to its member id (from the control chain state). */
+  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
+    const controlState = (await loadControlChain(getAppDatabase())).state
+    const map: Record<string, string> = {}
+    for (const [devicePub, device] of Object.entries(controlState.devices)) {
+      map[devicePub] = device.memberId
+    }
+    return map
+  }, [])
+
   const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
     try {
       const store = await (storePromise())
       const ops = await store.getOps()
-      return itemHistory(ops, itemId)
+      const entries = itemHistory(ops, itemId)
+      if (entries.length === 0) return entries
+      // Enrich with the person (profile via member id) and the device name (user feedback).
+      const [state, memberIdsByDevicePub] = await Promise.all([
+        store.loadState(),
+        getMemberIdsByDevicePub(),
+      ])
+      return entries.map((entry) => {
+        const memberId = memberIdsByDevicePub[entry.devicePub]
+        return {
+          ...entry,
+          deviceName: state?.deviceNames[entry.devicePub] ?? null,
+          memberName: memberId !== undefined ? state?.profiles[memberId]?.name ?? null : null,
+        }
+      })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
       return []
     }
-  }, [pendingStore, openStore, setError])
+  }, [pendingStore, openStore, setError, getMemberIdsByDevicePub])
 
   const sendChatMessage = useCallback(
     (text: string) => run(async (store) => {
@@ -270,16 +294,6 @@ export function useLocalList(): LocalListController {
     }),
     [run],
   )
-
-  /** Maps every known device pubkey to its member id (from the control chain state). */
-  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
-    const controlState = (await loadControlChain(getAppDatabase())).state
-    const map: Record<string, string> = {}
-    for (const [devicePub, device] of Object.entries(controlState.devices)) {
-      map[devicePub] = device.memberId
-    }
-    return map
-  }, [])
 
   // ---- Store chains (SPEC §9) ----
 
