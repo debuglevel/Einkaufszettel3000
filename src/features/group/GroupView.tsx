@@ -170,7 +170,6 @@ export default function GroupView(): ReactElement {
                 const isOwnMember = memberDevices.some((device) => device.devicePub === group.ownDevicePub)
                 const creationDevice = memberDevices[0]?.devicePub ?? null
                 const profileName = listController.state?.profiles[member.memberId]?.name ?? null
-                const memberSuffix = ` (${shortId(creationDevice)})${isOwnMember ? ' (dieser Nutzer)' : ''}`
                 const editingMember = isOwnMember && renameTarget === `member:${member.memberId}`
                 return (
                   <li key={member.memberId} className="py-2">
@@ -188,7 +187,10 @@ export default function GroupView(): ReactElement {
                         onCancel={() => setRenameTarget(null)}
                         className="font-medium"
                       />
-                      <span className="text-sm text-ink-muted">{memberSuffix}</span>
+                      {creationDevice !== null && (
+                        <span className="text-sm font-mono text-ink-muted">({shortId(creationDevice)})</span>
+                      )}
+                      {isOwnMember && <span className="text-sm text-ink-muted">(dieser Nutzer)</span>}
                       {isOwnMember && !editingMember && (
                         <button
                           type="button"
@@ -221,7 +223,7 @@ export default function GroupView(): ReactElement {
                               onCancel={() => setRenameTarget(null)}
                               className={isOwnDevice ? 'font-semibold text-ink' : undefined}
                             />
-                            <span className="font-mono">{shortId(device.devicePub)}</span>
+                            <span className="font-mono text-ink-muted">{shortId(device.devicePub)}</span>
                             {isOwnDevice && <span>(dieses Gerät)</span>}
                             {isOwnDevice && !editingDevice && (
                               <button

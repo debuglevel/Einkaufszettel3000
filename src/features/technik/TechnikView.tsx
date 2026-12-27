@@ -231,7 +231,9 @@ export default function TechnikView(): ReactElement {
           <dd className="text-right">
             <span data-testid="peer-count">{status.peers + 1}</span>
             <span className="mt-1 block" data-testid="peer-list">
-              <span className="block break-all">(dieses Gerät) {shortDeviceKey(devicePub)}</span>
+              <span className="block break-all">
+                (dieses Gerät) <span className="font-mono text-ink-muted">{shortDeviceKey(devicePub)}</span>
+              </span>
               {status.peerDevices.map((peer) => (
                 <span key={peer.peerId} className="block break-all">
                   {peerLabel(peer.devicePub, peer.devicePub === null ? null : controller.state?.deviceNames[peer.devicePub] ?? null)}
@@ -262,11 +264,11 @@ export default function TechnikView(): ReactElement {
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Geräte-ID</dt>
-          <dd data-testid="device-key">{shortDeviceKey(devicePub)}</dd>
+          <dd className="font-mono text-ink-muted" data-testid="device-key">{shortDeviceKey(devicePub)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Gruppe</dt>
-          <dd className="text-right" data-testid="group-id" title={groupId ?? undefined}>{shortId(groupId)}</dd>
+          <dd className="text-right font-mono text-ink-muted" data-testid="group-id" title={groupId ?? undefined}>{shortId(groupId)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
           <dt className="shrink-0 font-medium text-ink-muted">Epoche</dt>

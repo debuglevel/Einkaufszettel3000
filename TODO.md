@@ -209,6 +209,10 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Consistent id style (user feedback)
+
+- [x] All shown ids (member id, device id, group id, Technik device key) use the same style: `font-mono` and muted text color.
+
 ## Chat bubble visibility and name display (user feedback)
 
 - [x] Own chat bubbles were white on white: `bg-primary-button` had no Tailwind token (the CSS variable existed only for `.btn-primary`); the token is now mapped in `@theme inline`, so own bubbles render solid blue with white text.

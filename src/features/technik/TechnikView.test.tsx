@@ -119,7 +119,7 @@ describe('TechnikView', () => {
   it('updates live when the sync status changes', async () => {
     render(<TechnikView />)
     expect(screen.getByTestId('peer-count').textContent).toBe('1')
-    expect(await screen.findByText('abcd')).toBeDefined()
+    expect(await screen.findByTestId('device-key')).toBeDefined()
     act(() => {
       mocks.setStatus({ peers: 2, lastSyncAt: null, error: null, path: 'lokales Netz', relayStates: [], peerDevices: [] })
     })
@@ -129,7 +129,7 @@ describe('TechnikView', () => {
 
   it('wires the buttons to reconnectSync and syncNow', async () => {
     render(<TechnikView />)
-    expect(await screen.findByText('abcd')).toBeDefined()
+    expect(await screen.findByTestId('device-key')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Neu verbinden' }))
     fireEvent.click(screen.getByRole('button', { name: 'Jetzt synchronisieren' }))
     await waitFor(() => expect(mocks.reconnectSync).toHaveBeenCalledTimes(1))
@@ -147,7 +147,7 @@ describe('TechnikView', () => {
     })
     localStorage.setItem('einkaufszettel3000.live.pairSecret', 'super-secret-pair-value')
     render(<TechnikView />)
-    expect(await screen.findByText('abcd')).toBeDefined()
+    expect(await screen.findByTestId('device-key')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Diagnose kopieren' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
     const text = writeText.mock.calls[0][0] as string
