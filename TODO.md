@@ -209,6 +209,10 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Tab order (user feedback)
+
+- [x] Tabs reordered to Gruppen, Listen, Chat, Läden, Rezept, Einstellungen (was "Mehr"), Technik.
+
 ## List filter layout (user feedback)
 
 - [x] The "Alle" and "Keine" buttons in the "Listen" filter overlay sit above the checkbox list.

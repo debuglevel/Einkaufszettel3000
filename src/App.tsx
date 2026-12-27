@@ -14,13 +14,13 @@ import { loadLastTab, saveLastTab } from './lib/settings'
 type Tab = 'liste' | 'chat' | 'gruppe' | 'technik' | 'stores' | 'rezept' | 'mehr'
 
 const NAV_ITEMS: ReadonlyArray<{ id: Tab; label: string; icon: string }> = [
-  { id: 'liste', label: 'Liste', icon: '📝' },
+  { id: 'gruppe', label: 'Gruppen', icon: '👥' },
+  { id: 'liste', label: 'Listen', icon: '📝' },
   { id: 'chat', label: 'Chat', icon: '💬' },
-  { id: 'gruppe', label: 'Gruppe', icon: '👥' },
-  { id: 'technik', label: 'Technik', icon: '🔧' },
   { id: 'stores', label: 'Läden', icon: '🏪' },
   { id: 'rezept', label: 'Rezept', icon: '📖' },
-  { id: 'mehr', label: 'Mehr', icon: '⚙️' },
+  { id: 'mehr', label: 'Einstellungen', icon: '⚙️' },
+  { id: 'technik', label: 'Technik', icon: '🔧' },
 ]
 
 const JOIN_HASH_PATTERN = /^#\/join\/(.*)$/
