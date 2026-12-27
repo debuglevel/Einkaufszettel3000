@@ -209,6 +209,11 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Checked items as tiles (user feedback)
+
+- [x] The "Abgehakt" section uses the same square tiles as the open items, but with a gray background, struck-through name and the relative checked time as subtitle; tapping a checked tile un-checks it (undo), the menu still offers delete.
+- [x] Ordinary tiles are white (unchanged) and square now (two columns on all screen sizes).
+
 ## Delete lists and default list name (user feedback)
 
 - [x] Lists can be deleted (🗑 next to each list in the filter overlay, not for the default list): every item of the list — open and checked — moves to the default list first, then the list is deleted (`list.delete`).
