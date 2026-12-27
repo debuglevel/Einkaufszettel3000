@@ -329,6 +329,15 @@ export function startSync(): Promise<void> {
   return starting
 }
 
+/** Publishes all own ops + control entries; throws when no relay accepted them (destructive flows). */
+export async function publishMailboxNow(): Promise<void> {
+  await starting
+  if (mailbox === null) {
+    throw new Error('Die Synchronisierung ist nicht aktiv.')
+  }
+  await mailbox.publishNowStrict()
+}
+
 export async function restartSync(): Promise<void> {
   await starting
   await sync?.stop()

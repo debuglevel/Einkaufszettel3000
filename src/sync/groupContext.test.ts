@@ -35,6 +35,16 @@ describe('group context (TODO Task 2)', () => {
     await database.delete()
   })
 
+  it('creates the genesis with the requested group name (onboarding solo flow)', async () => {
+    const database = createAppDatabase('group-context-name-test')
+    const device = await loadOrCreateDeviceIdentity(database)
+    const context = await ensureGroupContext(database, device, () => TEST_NOW, 'Meine Runde')
+    expect(context).not.toBeNull()
+    const chain = await loadControlChain(database)
+    expect(chain.state.groupName).toBe('Meine Runde')
+    await database.delete()
+  })
+
   it('filters ops by group and detects legacy data', async () => {
     const database = createAppDatabase('group-context-legacy')
     const device = await loadOrCreateDeviceIdentity(database)

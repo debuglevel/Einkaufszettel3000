@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { ReactElement } from 'react'
 import LocalListView from './features/lists/LocalListView'
 import ChatView from './features/chat/ChatView'
@@ -11,6 +11,10 @@ import SettingsView from './features/settings/SettingsView'
 import { useChat } from './features/chat/useChat'
 import { loadLastTab, saveLastTab } from './lib/settings'
 import { readViewHash } from './lib/viewHash'
+import { readJoinFragment } from './lib/joinLink'
+import { loadGroupContext, setJoinPending } from './sync/groupContext'
+import { getAppDatabase } from './data/appDatabase'
+import OnboardingView from './features/onboarding/OnboardingView'
 
 type Tab = 'liste' | 'chat' | 'gruppe' | 'technik' | 'stores' | 'rezept' | 'mehr'
 
@@ -24,19 +28,12 @@ const NAV_ITEMS: ReadonlyArray<{ id: Tab; label: string; icon: string }> = [
   { id: 'technik', label: 'Technik', icon: '🔧' },
 ]
 
-const JOIN_HASH_PATTERN = /^#\/join\/(.*)$/
 const TAB_IDS = NAV_ITEMS.map((item) => item.id)
 
 /** The tab id encoded in a `#/<tab>` hash, or null (join links never match). */
 function readTabHash(hash: string): Tab | null {
   const id = readViewHash(hash, TAB_IDS)
   return id === null ? null : (id as Tab)
-}
-
-/** Extract the encoded join payload from `#/join/<payload>` (null = normal app). */
-export function readJoinFragment(hash: string): string | null {
-  const match = hash.match(JOIN_HASH_PATTERN)
-  return match === null ? null : match[1]
 }
 
 export default function App(): ReactElement {
@@ -49,7 +46,7 @@ export default function App(): ReactElement {
     return stored !== null && TAB_IDS.includes(stored as Tab) ? (stored as Tab) : 'liste'
   })
   const [joinFragment, setJoinFragment] = useState(() => readJoinFragment(window.location.hash))
-  const chat = useChat()
+  const [groupPresence, setGroupPresence] = useState<'loading' | 'missing' | 'ready'>('loading')
 
   useEffect(() => {
     const onHashChange = () => {
@@ -58,10 +55,25 @@ export default function App(): ReactElement {
       if (tab !== null) {
         setActiveTab(tab)
       }
+      void recheckGroupPresence()
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  // First start (user feedback): no group yet? show the onboarding choice.
+  const recheckGroupPresence = useCallback(async (): Promise<void> => {
+    const context = await loadGroupContext(getAppDatabase()).catch(() => null)
+    setGroupPresence(context === null ? 'missing' : 'ready')
+    if (context === null) {
+      // Suppress the automatic genesis while the onboarding choice is open.
+      void setJoinPending(getAppDatabase(), true)
+    }
+  }, [])
+
+  useEffect(() => {
+    void recheckGroupPresence()
+  }, [recheckGroupPresence])
 
   // A reload stays on the same tab (user feedback).
   useEffect(() => {
@@ -95,12 +107,30 @@ export default function App(): ReactElement {
     )
   }
 
+  if (groupPresence === 'loading') {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-canvas text-ink">
+        <p className="text-ink-muted">Lädt…</p>
+      </div>
+    )
+  }
+
+  if (groupPresence === 'missing') {
+    return <OnboardingView onDone={() => void recheckGroupPresence()} />
+  }
+
+  return <MainApp activeTab={activeTab} onOpenTab={openTab} />
+}
+
+/** The normal tab UI; mounted only once a group exists (its hooks open the store). */
+function MainApp(props: { activeTab: Tab; onOpenTab(tab: Tab): void }): ReactElement {
+  const chat = useChat()
   const unreadSuffix = chat.unreadCount > 0 ? ` (${chat.unreadCount})` : ''
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-28 pt-6">
-        {activeTab === 'liste' ? <LocalListView /> : activeTab === 'chat' ? <ChatView chat={chat} /> : activeTab === 'gruppe' ? <GroupView /> : activeTab === 'technik' ? <TechnikView /> : activeTab === 'stores' ? <StoreView /> : activeTab === 'rezept' ? <RecipeImportView /> : <SettingsView />}
+        {props.activeTab === 'liste' ? <LocalListView /> : props.activeTab === 'chat' ? <ChatView chat={chat} /> : props.activeTab === 'gruppe' ? <GroupView /> : props.activeTab === 'technik' ? <TechnikView /> : props.activeTab === 'stores' ? <StoreView /> : props.activeTab === 'rezept' ? <RecipeImportView /> : <SettingsView />}
       </main>
       <nav
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur"
@@ -108,7 +138,7 @@ export default function App(): ReactElement {
       >
         <div className="mx-auto flex w-full max-w-2xl justify-around px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1">
           {NAV_ITEMS.map((item) => {
-            const active = activeTab === item.id
+            const active = props.activeTab === item.id
             return (
               <button
                 key={item.id}
@@ -116,7 +146,7 @@ export default function App(): ReactElement {
                 className={`flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.6875rem] font-semibold transition-colors ${
                   active ? 'bg-primary-soft text-primary-strong' : 'text-ink-muted hover:text-ink'
                 }`}
-                onClick={() => openTab(item.id)}
+                onClick={() => props.onOpenTab(item.id)}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >
@@ -124,8 +154,7 @@ export default function App(): ReactElement {
                 <span className="truncate">{item.label}{item.id === 'chat' ? unreadSuffix : ''}</span>
               </button>
             )
-          })
-        }
+          })}
         </div>
       </nav>
     </div>

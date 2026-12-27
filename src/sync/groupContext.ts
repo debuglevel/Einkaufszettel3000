@@ -90,6 +90,7 @@ export async function ensureGroupContext(
   database: AppDatabase,
   device: DeviceIdentity,
   now: () => number = Date.now,
+  groupName: string = 'Einkaufsgruppe',
 ): Promise<GroupContextInfo | null> {
   const existing = await loadGroupContext(database)
   if (existing !== null) return existing
@@ -100,7 +101,7 @@ export async function ensureGroupContext(
     prevId: null,
     epoch: 0,
     type: 'genesis',
-    payload: { type: 'genesis', ownerMemberId: crypto.randomUUID(), ownerDevicePub: device.devicePub, groupName: 'Einkaufsgruppe' },
+    payload: { type: 'genesis', ownerMemberId: crypto.randomUUID(), ownerDevicePub: device.devicePub, groupName },
   }
   await createControlRepository(database).putControlEntry(
     createSignedControlEntry(body, device.secretKey, Math.floor(now() / 1000)),
