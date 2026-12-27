@@ -14,6 +14,7 @@ function makeItem(itemId: string, listId: string, categoryId: string, name: stri
     categoryId,
     productRef: null,
     source: null,
+    symbol: null,
     done: false,
     doneHlc: null,
     doneStoreId: null,
