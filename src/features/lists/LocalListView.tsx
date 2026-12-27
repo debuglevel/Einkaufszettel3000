@@ -466,8 +466,6 @@ export default function LocalListView() {
           </div>
         </div>
       ) : null}
-
-      <p className="mt-auto pb-2 text-center text-xs text-ink-muted">Lokal gespeichert – funktioniert auch offline.</p>
     </div>
   )
 }
