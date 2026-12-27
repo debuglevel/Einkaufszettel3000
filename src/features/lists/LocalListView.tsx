@@ -281,7 +281,8 @@ export default function LocalListView() {
   }
   const visibleItems = items.filter(matchesViewFilters)
   const visibleCheckedItems = checkedItems.filter(matchesViewFilters)
-  const displayedItems = sortMode === 'manual' ? visibleItems : sortItems(visibleItems, sortMode)
+  const listNameFor = (listId: string): string => state.lists[listId]?.name ?? listId
+  const displayedItems = sortMode === 'manual' ? visibleItems : sortItems(visibleItems, sortMode, listNameFor)
   const menuItem = menuItemId !== null ? state.items[menuItemId] : undefined
   const detailItem = detailItemId !== null ? state.items[detailItemId] : undefined
   return (
@@ -346,6 +347,8 @@ export default function LocalListView() {
           onChange={(event) => setSortMode(event.target.value as SortMode)}
           aria-label="Sortierung"
         >
+          <option value="list-asc">Liste A–Z</option>
+          <option value="list-desc">Liste Z–A</option>
           <option value="name-asc">Name A–Z</option>
           <option value="name-desc">Name Z–A</option>
           <option value="newest">Am neuesten</option>

@@ -69,7 +69,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
 
   return (
     <li
-      className={`relative aspect-square select-none overflow-hidden rounded-2xl border border-line p-2 pl-3.5 shadow-sm transition-transform duration-100 active:scale-[0.98] ${checked ? 'bg-ink/10' : 'bg-card'}`}
+      className={`relative aspect-square select-none overflow-hidden rounded-2xl border border-line p-2 shadow-sm transition-transform duration-100 active:scale-[0.98] ${checked ? 'bg-ink/10' : 'bg-card'}`}
       role="button"
       tabIndex={0}
       onPointerDown={longPress.onPointerDown}
@@ -81,13 +81,8 @@ export default function ListTile(props: ListTileProps): ReactElement {
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-1"
-        style={{ backgroundColor: visual.accent }}
-      />
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 flex items-center justify-center ${watermarkClassName(watermarkStyle)}`}
-        style={{ fontSize: '2.75rem', lineHeight: 1 }}
+        className={`pointer-events-none absolute inset-0 flex items-center justify-center text-4xl sm:text-5xl md:text-6xl ${watermarkClassName(watermarkStyle)}`}
+        style={{ lineHeight: 1 }}
       >
         {symbolEmoji}
       </span>
@@ -100,10 +95,10 @@ export default function ListTile(props: ListTileProps): ReactElement {
         ⋯
       </button>
       <span className="relative z-10 flex h-full flex-col items-center justify-center gap-0.5 px-1 text-center">
-        <span className="line-clamp-2 text-sm font-semibold leading-tight">{name}</span>
-        <span className="text-[0.65rem] text-ink-muted">{formatQuantity(qtyAmount, qtyUnit)}</span>
+        <span className="line-clamp-2 text-xs font-semibold leading-tight sm:text-sm md:text-lg">{name}</span>
+        <span className="text-[0.65rem] text-ink-muted sm:text-xs md:text-sm">{formatQuantity(qtyAmount, qtyUnit)}</span>
         {note !== null && note !== '' ? (
-          <span className="w-full truncate text-[0.6rem] italic text-ink-muted">{note}</span>
+          <span className="w-full truncate text-[0.6rem] italic text-ink-muted sm:text-xs md:text-sm">{note}</span>
         ) : null}
       </span>
     </li>

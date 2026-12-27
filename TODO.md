@@ -209,6 +209,12 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Tile polish and list sorting (user feedback)
+
+- [x] The colored accent bar on the tile’s left edge is removed.
+- [x] Tile text scales with the tile: on mobile unchanged (small), on desktop noticeably bigger (name, quantity, note and the watermark emoji grow responsively).
+- [x] New sort modes „Liste A–Z“ and „Liste Z–A“ (by list name, item name within a list).
+
 ## Detail view: Speichern and Abbrechen (user feedback)
 
 - [x] The detail view stages edits locally again: „Speichern“ (primary button) writes all changed fields in one op and closes the view, „Abbrechen“ discards and closes. „Zu kaufen“, „Gekauft“/„Reaktivieren“, „Löschen“ and the symbol picker stay immediate actions.
