@@ -11,6 +11,7 @@ import { parseHlc } from '../../domain/hlc'
 import { chatTimeAgoLabel } from '../../domain/selectors'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
+import { DEFAULT_LIST_ID } from '../../data/localListStore'
 import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
@@ -18,6 +19,7 @@ import ListTile from './ListTile'
 import ItemMenu from './ItemMenu'
 import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
+import InlineEditableName from '../../ui/InlineEditableName'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 
 /** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
@@ -39,6 +41,8 @@ export default function LocalListView() {
     updateItemDetails,
     setAtHome,
     createList,
+    renameList,
+    deleteList,
     getItemHistory,
   } = useLocalList()
   const [newItemName, setNewItemName] = useState('')
@@ -46,6 +50,7 @@ export default function LocalListView() {
   const [tapBehaviour, setTapBehaviour] = useState<TapBehaviour>('check')
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
+  const [renamingListId, setRenamingListId] = useState<string | null>(null)
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
@@ -302,7 +307,7 @@ export default function LocalListView() {
         </div>
       ) : null}
 
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className="grid grid-cols-2 gap-3">
         {displayedItems.map((item) => (
           <ListTile
             key={item.itemId}
@@ -321,25 +326,27 @@ export default function LocalListView() {
 
 
       {visibleCheckedItems.length > 0 ? (
-        <section className="card p-3" aria-label="Abgehakte Artikel">
+        <section aria-label="Abgehakte Artikel">
           <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink-muted">
             Abgehakt
             <span className="font-normal">({visibleCheckedItems.length})</span>
           </h2>
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-2 grid grid-cols-2 gap-3">
             {visibleCheckedItems.map((item) => (
-              <li key={item.itemId} className="flex items-center gap-2 py-2">
-                <span className="min-w-0 flex-1 truncate text-sm text-ink-muted line-through">{item.name}</span>
-                <span className="shrink-0 text-xs text-ink-muted">{checkedAgoLabel(item)}</span>
-                <button
-                  type="button"
-                  className="btn btn-secondary min-h-10 shrink-0 px-3 text-sm"
-                  onClick={() => void undoCheckItem(item.itemId)}
-                  aria-label={`Rückgängig: ${item.name}`}
-                >
-                  Rückgängig
-                </button>
-              </li>
+              <ListTile
+                key={item.itemId}
+                itemId={item.itemId}
+                name={item.name}
+                qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+                qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+                categoryId={item.categoryId}
+                onTapCheck={false}
+                onCheck={(itemId) => void undoCheckItem(itemId)}
+                onOpenDetail={(itemId) => void openDetail(itemId)}
+                onOpenMenu={(itemId) => setMenuItemId(itemId)}
+                checked
+                subtitle={checkedAgoLabel(item)}
+              />
             ))}
           </ul>
         </section>
@@ -400,14 +407,50 @@ export default function LocalListView() {
             ) : (
               <div className="text-left">
                 {listIds.map((listId) => (
-                  <label key={listId} className="flex items-center gap-2 py-1.5">
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-primary"
-                      checked={visibleListIds([listId], listSelection).length > 0}
-                      onChange={() => handleListToggle(listId)}
-                    />{state.lists[listId]?.name ?? listId}
-                  </label>
+                  <div key={listId} className="flex items-center gap-1 py-1.5">
+                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-primary"
+                        checked={visibleListIds([listId], listSelection).length > 0}
+                        onChange={() => handleListToggle(listId)}
+                      />
+                      <InlineEditableName
+                        raw={state.lists[listId]?.name ?? listId}
+                        editing={renamingListId === listId}
+                        canEdit
+                        onEdit={() => setRenamingListId(listId)}
+                        onSave={(name) => {
+                          void renameList(listId, name)
+                          setRenamingListId(null)
+                        }}
+                        onCancel={() => setRenamingListId(null)}
+                        className="min-w-0 flex-1 truncate"
+                      />
+                    </label>
+                    {renamingListId !== listId ? (
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sm text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                        aria-label="Liste umbenennen"
+                        title="Liste umbenennen"
+                        onClick={() => setRenamingListId(listId)}
+                      >
+                        ✏️
+                      </button>
+                    ) : null}
+                    {listId !== DEFAULT_LIST_ID && renamingListId !== listId ? (
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sm text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                        aria-label={`Liste löschen (Artikel wandern in die Standardliste)`}
+                        title="Liste löschen"
+                        onClick={() => void deleteList(listId)}
+                      >
+                        🗑️
+                      </button>
+                    ) : null}
+                  </div>
                 ))}
               </div>
             )}

@@ -228,6 +228,30 @@ describe('foldOps: rejection and quarantine', () => {
   })
 })
 
+describe('foldOps: list.update renames a list', () => {
+  it('changes the name and keeps emoji, color and deletion state', () => {
+    const device = createTestDevice()
+    const bodies: OpBody[] = [
+      {
+        groupId: TEST_GROUP_ID,
+        seq: 1,
+        hlc: formatHlc(TEST_WALL_MS, 0, device.devicePub),
+        type: 'list.create',
+        payload: { listId: 'list-1', name: 'Einkauf', emoji: '\u{1F6D2}', color: '#2563eb' },
+      },
+      {
+        groupId: TEST_GROUP_ID,
+        seq: 2,
+        hlc: formatHlc(TEST_WALL_MS, 1, device.devicePub),
+        type: 'list.update',
+        payload: { listId: 'list-1', name: 'Wocheneinkauf' },
+      },
+    ]
+    const state = foldOps(bodies.map((body) => signTestOp(body, device)), TEST_GROUP_ID, TEST_NOW_MS).state
+    expect(state.lists['list-1']).toMatchObject({ name: 'Wocheneinkauf', emoji: '\u{1F6D2}', color: '#2563eb', deleted: false })
+  })
+})
+
 describe('foldOps: remaining op types', () => {
   it('applies profile, device, category and availability ops', () => {
     const alice = createTestDevice()

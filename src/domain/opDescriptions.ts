@@ -51,6 +51,8 @@ export function describeOp(body: OpBody, actor: string, context: DescribeContext
       return `${actor} hat eine Nachricht gesendet`
     case 'list.create':
       return body.payload.name === undefined ? null : `${actor} hat die Liste ${quoted(body.payload.name)} erstellt`
+    case 'list.update':
+      return body.payload.name === undefined ? null : `${actor} hat die Liste in ${quoted(body.payload.name)} umbenannt`
     case 'list.delete':
       return `${actor} hat eine Liste gelöscht`
     default:

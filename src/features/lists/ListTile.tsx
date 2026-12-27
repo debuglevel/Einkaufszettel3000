@@ -15,12 +15,16 @@ export interface ListTileProps {
   onCheck: (itemId: string) => void
   onOpenDetail: (itemId: string) => void
   onOpenMenu: (itemId: string) => void
+  /** Checked tiles are shown in the separated "Abgehakt" section with a gray background. */
+  checked?: boolean
+  /** Optional subtitle shown instead of the quantity (e.g. how long ago the item was checked). */
+  subtitle?: string
 }
 
 /** One tile in the list: single tap checks the item or opens its detail view,
  *  long press (or the "⋯" button) opens the item menu (SPEC §8.4). */
 export default function ListTile(props: ListTileProps): ReactElement {
-  const { itemId, name, qtyAmount, qtyUnit, categoryId, onTapCheck, onCheck, onOpenDetail, onOpenMenu } = props
+  const { itemId, name, qtyAmount, qtyUnit, categoryId, onTapCheck, onCheck, onOpenDetail, onOpenMenu, checked = false, subtitle } = props
   const suppressClick = useRef(false)
   const visual = categoryVisual(categoryId)
 
@@ -35,13 +39,18 @@ export default function ListTile(props: ListTileProps): ReactElement {
         suppressClick.current = false
         return
       }
+      // A checked tile is un-checked (undo) by tapping it, regardless of the tap behaviour.
+      if (checked) {
+        onCheck(itemId)
+        return
+      }
       if (onTapCheck) {
         onCheck(itemId)
       } else {
         onOpenDetail(itemId)
       }
     },
-    [itemId, onTapCheck, onCheck, onOpenDetail],
+    [itemId, onTapCheck, onCheck, onOpenDetail, checked],
   )
 
   const handleMenuButtonClick = useCallback(() => {
@@ -51,7 +60,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
 
   return (
     <li
-      className="relative min-h-[3.5rem] select-none overflow-hidden rounded-2xl border border-line bg-card p-3 pl-5 shadow-sm transition-transform duration-100 active:scale-[0.98]"
+      className={`relative aspect-square select-none overflow-hidden rounded-2xl border border-line p-3 pl-5 shadow-sm transition-transform duration-100 active:scale-[0.98] ${checked ? 'bg-ink/10' : 'bg-card'}`}
       role="button"
       tabIndex={0}
       onPointerDown={longPress.onPointerDown}
@@ -59,7 +68,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
       onPointerLeave={longPress.onPointerLeave}
       onPointerCancel={longPress.onPointerCancel}
       onClick={handleTap}
-      aria-label={`${name}, ${qtyAmount} ${unitDisplay(qtyUnit)}`}
+      aria-label={checked ? `${name}, abgehakt` : `${name}, ${qtyAmount} ${unitDisplay(qtyUnit)}`}
     >
       <span
         aria-hidden="true"
@@ -69,8 +78,10 @@ export default function ListTile(props: ListTileProps): ReactElement {
       <span className="flex items-start gap-2">
         <span aria-hidden="true" className="text-lg leading-none">{visual.emoji}</span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-semibold">{name}</span>
-          <span className="block text-sm text-ink-muted">{qtyAmount} {unitDisplay(qtyUnit)}</span>
+          <span className={`block truncate font-semibold ${checked ? 'text-ink-muted line-through' : ''}`}>{name}</span>
+          <span className="block text-sm text-ink-muted">
+            {subtitle !== undefined ? subtitle : `${qtyAmount} ${unitDisplay(qtyUnit)}`}
+          </span>
         </span>
         <button
           type="button"
