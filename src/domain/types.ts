@@ -115,7 +115,8 @@ export interface ItemUpdateFields {
   name?: string
   listId?: string
   qty?: Quantity
-  atHome?: Quantity
+  /** Change or clear (null) the „noch zuhause“ quantity. */
+  atHome?: Quantity | null
   note?: string
   categoryId?: string
   productRef?: string

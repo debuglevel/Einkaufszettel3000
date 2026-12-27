@@ -228,6 +228,26 @@ describe('foldOps: rejection and quarantine', () => {
   })
 })
 
+describe('foldOps: item.update clears atHome', () => {
+  it('accepts null for the noch-zuhause quantity (Speichern flow)', () => {
+    const device = createTestDevice()
+    const create = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 1, hlc: formatHlc(TEST_WALL_MS, 0, device.devicePub), type: 'item.create', payload: { itemId: 'item-1', listId: 'list-1', name: 'Milch', qty: { amount: 2, unit: 'Stk' }, categoryId: 'milch-kaez' } },
+      device,
+    )
+    const setAtHome = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 2, hlc: formatHlc(TEST_WALL_MS, 1, device.devicePub), type: 'item.update', payload: { itemId: 'item-1', fields: { atHome: { amount: 1, unit: 'Stk' } } } },
+      device,
+    )
+    const clear = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 3, hlc: formatHlc(TEST_WALL_MS, 2, device.devicePub), type: 'item.update', payload: { itemId: 'item-1', fields: { atHome: null } } },
+      device,
+    )
+    const state = foldOps([create, setAtHome, clear], TEST_GROUP_ID, TEST_NOW_MS).state
+    expect(state.items['item-1']?.atHome).toBeNull()
+  })
+})
+
 describe('foldOps: item symbol', () => {
   it('sets the symbol on create, changes and clears it on update', () => {
     const device = createTestDevice()

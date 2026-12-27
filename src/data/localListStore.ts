@@ -363,7 +363,7 @@ export class LocalListStore {
     await this.appendOp('profile.set', { memberId, name: trimmed })
   }
 
-  public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
+  public async setAtHome(itemId: string, qty: Quantity | null): Promise<void> {
     await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
   }
 

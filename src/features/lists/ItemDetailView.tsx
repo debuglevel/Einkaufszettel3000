@@ -32,7 +32,7 @@ export interface ItemDetailViewProps {
   onUncheck(): void
   /** Deletes the item from the detail view (user feedback). */
   onDelete(): void
-  onSetAtHome(qty: Quantity): void
+  onSetAtHome(qty: Quantity | null): void
   onUpdateDetails(fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string; symbol?: ItemSymbol | null }): void
 }
 
@@ -96,38 +96,35 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
   const toBuy = toBuyQuantity(item.qty, item.atHome)
   const symbolEmoji = item.symbol?.emoji ?? categoryVisual(item.categoryId).emoji
 
-  // Everything saves on change (user feedback): selects save immediately, number
-  // and text fields commit on blur/Enter (no op spam per keystroke).
-  const commitQty = (): void => {
-    if (!Number.isFinite(qtyAmount) || qtyAmount < 0) {
-      setQtyAmount(item.qty.amount)
-      return
+  // Edits are staged locally and saved with „Speichern“; “Abbrechen” discards them (user feedback).
+  const handleSave = (): void => {
+    const qtyAmountValid = Number.isFinite(qtyAmount) && qtyAmount > 0
+    const nextQtyAmount = qtyAmountValid ? qtyAmount : item.qty.amount
+    if (!qtyAmountValid) setQtyAmount(item.qty.amount)
+
+    const fields: { qty?: Quantity; note?: string; categoryId?: string; listId?: string } = {}
+    if (nextQtyAmount !== item.qty.amount || qtyUnit !== item.qty.unit) {
+      fields.qty = { amount: nextQtyAmount, unit: qtyUnit }
     }
-    if (qtyAmount !== item.qty.amount || qtyUnit !== item.qty.unit) {
-      onUpdateDetails({ qty: { amount: qtyAmount, unit: qtyUnit } })
-    }
-  }
-  const commitAtHome = (): void => {
-    const storedAmount = item.atHome?.amount ?? 0
-    const storedUnit = item.atHome?.unit ?? item.qty.unit
-    if (!Number.isFinite(atHomeAmount) || atHomeAmount < 0) {
-      setAtHomeAmount(storedAmount)
-      return
-    }
-    if (atHomeAmount !== storedAmount || atHomeUnit !== storedUnit) {
-      onSetAtHome({ amount: atHomeAmount, unit: atHomeUnit })
-    }
-  }
-  const commitNote = (): void => {
     if (note !== (item.note ?? '')) {
-      onUpdateDetails({ note })
+      fields.note = note
     }
-  }
-  const commitOnEnter = (commit: () => void) => (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') {
-      event.currentTarget.blur()
+    if (categoryId !== item.categoryId) {
+      fields.categoryId = categoryId
     }
-    commit()
+    if (listId !== item.listId) {
+      fields.listId = listId
+    }
+    if (Object.keys(fields).length > 0) {
+      onUpdateDetails(fields)
+    }
+
+    const nextAtHomeAmount = Number.isFinite(atHomeAmount) && atHomeAmount >= 0 ? atHomeAmount : (item.atHome?.amount ?? 0)
+    if (nextAtHomeAmount !== (item.atHome?.amount ?? 0) || atHomeUnit !== (item.atHome?.unit ?? item.qty.unit)) {
+      // 0 means „nothing at home“ and is stored as cleared (null).
+      onSetAtHome(nextAtHomeAmount === 0 ? null : { amount: nextAtHomeAmount, unit: atHomeUnit })
+    }
+    onClose()
   }
 
   return (
@@ -154,18 +151,12 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-20 text-center"
                 value={qtyAmount}
                 onChange={(event) => setQtyAmount(Number(event.target.value))}
-                onBlur={commitQty}
-                onKeyDown={commitOnEnter(commitQty)}
                 aria-label="Menge"
               />
               <select
                 className="field w-auto"
                 value={qtyUnit}
-                onChange={(event) => {
-                  const unit = event.target.value as Unit
-                  setQtyUnit(unit)
-                  onUpdateDetails({ qty: { amount: qtyAmount, unit } })
-                }}
+                onChange={(event) => setQtyUnit(event.target.value as Unit)}
                 aria-label="Menge: Einheit"
               >
                 {EDITABLE_UNITS.map((unit) => (
@@ -184,18 +175,12 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-20 text-center"
                 value={atHomeAmount}
                 onChange={(event) => setAtHomeAmount(Number(event.target.value))}
-                onBlur={commitAtHome}
-                onKeyDown={commitOnEnter(commitAtHome)}
                 aria-label="Noch zuhause: Menge"
               />
               <select
                 className="field w-auto"
                 value={atHomeUnit}
-                onChange={(event) => {
-                  const unit = event.target.value as Unit
-                  setAtHomeUnit(unit)
-                  onSetAtHome({ amount: atHomeAmount, unit })
-                }}
+                onChange={(event) => setAtHomeUnit(event.target.value as Unit)}
                 aria-label="Noch zuhause: Einheit"
               >
                 {EDITABLE_UNITS.map((unit) => (
@@ -218,8 +203,6 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-full sm:w-64"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                onBlur={commitNote}
-                onKeyDown={commitOnEnter(commitNote)}
                 aria-label="Notiz"
                 placeholder="Notiz"
               />
@@ -231,11 +214,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
               <select
                 className="field w-auto"
                 value={listId}
-                onChange={(event) => {
-                  const nextListId = event.target.value
-                  setListId(nextListId)
-                  onUpdateDetails({ listId: nextListId })
-                }}
+                onChange={(event) => setListId(event.target.value)}
                 aria-label="Liste"
               >
                 {lists.map((list) => (
@@ -264,11 +243,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
               <select
                 className="field w-auto"
                 value={categoryId}
-                onChange={(event) => {
-                  const nextCategoryId = event.target.value
-                  setCategoryId(nextCategoryId)
-                  onUpdateDetails({ categoryId: nextCategoryId })
-                }}
+                onChange={(event) => setCategoryId(event.target.value)}
                 aria-label="Kategorie"
               >
                 {CATEGORIES.map((category) => (
@@ -280,6 +255,10 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
         </dl>
 
         <div className="mt-6 flex flex-col gap-2">
+          <button type="button" className="btn btn-primary w-full" onClick={handleSave}>Speichern</button>
+          <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Abbrechen</button>
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
           {item.done ? (
             <button type="button" className="btn btn-primary w-full" onClick={onUncheck}>Reaktivieren</button>
           ) : (

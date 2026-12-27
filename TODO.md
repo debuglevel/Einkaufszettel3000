@@ -209,6 +209,11 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Detail view: Speichern and Abbrechen (user feedback)
+
+- [x] The detail view stages edits locally again: „Speichern“ (primary button) writes all changed fields in one op and closes the view, „Abbrechen“ discards and closes. „Zu kaufen“, „Gekauft“/„Reaktivieren“, „Löschen“ and the symbol picker stay immediate actions.
+- [x] Clearing „Noch zuhause“ with 0 now stores null (the schema previously rejected amount 0 — the op would have been dropped); fold test added.
+
 ## OS emoji palette in the picker (user feedback)
 
 - [x] The emoji picker has a free-text input: the OS palette is reachable through it (mobile keyboard emoji page, Windows Win + ., macOS Ctrl+Cmd+Space) since no Web API can open those pickers; the first full emoji sequence is extracted automatically (Unicode property escapes incl. flags, keycaps, skin tones, ZWJ sequences) and accepted immediately. The curated grid stays as fast picks.

@@ -31,7 +31,7 @@ export interface LocalListController {
   setProfileName(memberId: string, name: string): Promise<void>
   /** Maps every known device pubkey to its member id (from the control chain). */
   getMemberIdsByDevicePub(): Promise<Record<string, string>>
-  setAtHome(itemId: string, qty: Quantity): Promise<void>
+  setAtHome(itemId: string, qty: Quantity | null): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
   getOps(): Promise<SignedOp[]>
   sendChatMessage(text: string): Promise<void>
@@ -194,7 +194,7 @@ export function useLocalList(): LocalListController {
   )
 
   const setAtHome = useCallback(
-    async (itemId: string, qty: Quantity) => {
+    async (itemId: string, qty: Quantity | null) => {
       try {
         const store = await (storePromise())
         await store.setAtHome(itemId, qty)

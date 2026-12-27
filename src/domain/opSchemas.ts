@@ -71,7 +71,7 @@ const itemUpdatePayloadSchema = z.object({
       name: z.string().min(1).optional(),
       listId: identifier.optional(),
       qty: quantitySchema.optional(),
-      atHome: quantitySchema.optional(),
+      atHome: quantitySchema.nullable().optional(),
       note: z.string().optional(),
       categoryId: identifier.optional(),
       productRef: identifier.optional(),
