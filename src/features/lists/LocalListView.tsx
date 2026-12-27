@@ -391,6 +391,10 @@ export default function LocalListView() {
         <div className="overlay items-center p-4">
           <div className="card w-full max-w-sm p-4 text-center">
             <h4 className="mb-3 text-base font-bold">Listenfilter</h4>
+            <div className="mb-3 flex justify-center gap-2">
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+            </div>
             {listIds.length === 0 ? (
               <p className="my-2 text-sm text-ink-muted">Keine Listen vorhanden.</p>
             ) : (
@@ -407,10 +411,6 @@ export default function LocalListView() {
                 ))}
               </div>
             )}
-            <div className="mt-4 flex justify-center gap-2">
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
-              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
-            </div>
             <input
               type="text"
               className="field mt-2"
