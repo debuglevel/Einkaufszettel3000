@@ -11,6 +11,7 @@ import { parseHlc } from '../../domain/hlc'
 import { chatTimeAgoLabel } from '../../domain/selectors'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
+import { DEFAULT_LIST_ID } from '../../data/localListStore'
 import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
@@ -41,6 +42,7 @@ export default function LocalListView() {
     setAtHome,
     createList,
     renameList,
+    deleteList,
     getItemHistory,
   } = useLocalList()
   const [newItemName, setNewItemName] = useState('')
@@ -433,6 +435,17 @@ export default function LocalListView() {
                         onClick={() => setRenamingListId(listId)}
                       >
                         ✏️
+                      </button>
+                    ) : null}
+                    {listId !== DEFAULT_LIST_ID && renamingListId !== listId ? (
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sm text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                        aria-label={`Liste löschen (Artikel wandern in die Standardliste)`}
+                        title="Liste löschen"
+                        onClick={() => void deleteList(listId)}
+                      >
+                        🗑️
                       </button>
                     ) : null}
                   </div>

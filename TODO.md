@@ -209,6 +209,12 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Delete lists and default list name (user feedback)
+
+- [x] Lists can be deleted (🗑 next to each list in the filter overlay, not for the default list): every item of the list — open and checked — moves to the default list first, then the list is deleted (`list.delete`).
+- [x] The default list is named „alles mögliche“; a guarded one-time migration renames existing stores that still use the old default name „Einkauf“ (meta flag prevents repeats).
+- [ ] Not verified: migration on the real existing device data.
+
 ## Rename lists (user feedback)
 
 - [x] Lists can be renamed: a pen next to each list in the "Listen" filter overlay opens the shared inline editor; it appends a `list.update` op (domain support already existed), and the Technik log describes it as "hat die Liste in „…“ umbenannt".

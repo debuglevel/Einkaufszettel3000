@@ -12,8 +12,9 @@ import { selectList, selectOpenItems } from '../domain/selectors'
 import { CHAINS } from '../domain/store'
 import type { ChainDef, ChainId } from '../domain/store'
 
-const DEFAULT_LIST_ID = 'default-list'
-const DEFAULT_LIST_NAME = 'Einkauf'
+/** The default list every item falls back to when its list is deleted. */
+export const DEFAULT_LIST_ID = 'default-list'
+const DEFAULT_LIST_NAME = 'alles mögliche'
 const DEFAULT_CATEGORY_ID = 'sonstiges'
 const CHAT_TEXT_MAX_CHARS = 2000
 const PENDING_CHAT_MESSAGE_IDS_KEY = 'chat-pending-message-ids'
@@ -109,6 +110,20 @@ export class LocalListStore {
     }
     if (!hasDefaultList) {
       await this.appendOp('list.create', { listId: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME })
+      return
+    }
+    // One-time rename (user request): stores created with the old default name
+    // 'Einkauf' get 'alles mögliche' via a list.update op; the meta flag keeps this from repeating.
+    if (this.meta !== null) {
+      const renamed = await this.meta.get('default-list-renamed')
+      if (renamed !== true) {
+        const state = await this.loadState()
+        const defaultList = state?.lists[DEFAULT_LIST_ID]
+        if (defaultList !== undefined && defaultList.name === 'Einkauf') {
+          await this.appendOp('list.update', { listId: DEFAULT_LIST_ID, name: DEFAULT_LIST_NAME })
+        }
+        await this.meta.put('default-list-renamed', true)
+      }
     }
   }
 
@@ -124,6 +139,24 @@ export class LocalListStore {
     const trimmed = name.trim()
     if (trimmed === '') return
     await this.appendOp('list.update', { listId, name: trimmed })
+  }
+
+  /**
+   * Deletes a list (user request): all of its items move to the default list first
+   * (open and checked ones, so history survives), then the list itself is deleted.
+   * The default list cannot be deleted.
+   */
+  public async deleteList(listId: string): Promise<void> {
+    if (listId === DEFAULT_LIST_ID) return
+    const state = await this.loadState()
+    const list = state.lists[listId]
+    if (list === undefined || list.deleted) return
+    for (const item of Object.values(state.items)) {
+      if (item.listId === listId && !item.deleted) {
+        await this.appendOp('item.update', { itemId: item.itemId, fields: { listId: DEFAULT_LIST_ID } })
+      }
+    }
+    await this.appendOp('list.delete', { listId })
   }
 
   private async nextSeq(): Promise<number> {

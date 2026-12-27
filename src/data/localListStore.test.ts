@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { createAppDatabase } from './db'
 import type { AppDatabase } from './db'
 import { createOpsRepository } from './opsRepository'
-import { LocalListStore, type MetaStore } from './localListStore'
+import { LocalListStore, DEFAULT_LIST_ID, type MetaStore } from './localListStore'
 import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
 import { TEMPORARY_GROUP_ID } from './temporaryGroup'
 
@@ -33,8 +33,31 @@ describe('LocalListStore', () => {
     const { database, store } = await createStore()
     const itemId = await store.addItem('Milch')
     const tiles = await store.getTiles()
-    expect(tiles.listName).toBe('Einkauf')
+    expect(tiles.listName).toBe('alles mögliche')
     expect(tiles.items).toEqual([{ itemId, name: 'Milch', qty: { amount: 1, unit: 'Stk' }, done: false }])
+    await database.delete()
+  })
+
+  it('deletes a list and moves its items to the default list', async () => {
+    const { database, store } = await createStore()
+    const listId = await store.createList('Extra')
+    const openItemId = await store.addItem('Kaffee', { amount: 1, unit: 'Stk' }, listId)
+    const checkedItemId = await store.addItem('Zucker', { amount: 1, unit: 'Stk' }, listId)
+    await store.checkItem(checkedItemId)
+
+    await store.deleteList(listId)
+
+    const state = await store.loadState()
+    expect(state.lists[listId]?.deleted).toBe(true)
+    // Open and checked items survive in the default list.
+    expect(state.items[openItemId]?.listId).toBe(DEFAULT_LIST_ID)
+    expect(state.items[checkedItemId]?.listId).toBe(DEFAULT_LIST_ID)
+    expect(state.items[checkedItemId]?.done).toBe(true)
+
+    // The default list cannot be deleted.
+    await store.deleteList(DEFAULT_LIST_ID)
+    const stateAfter = await store.loadState()
+    expect(stateAfter.lists[DEFAULT_LIST_ID]?.deleted).toBe(false)
     await database.delete()
   })
 
