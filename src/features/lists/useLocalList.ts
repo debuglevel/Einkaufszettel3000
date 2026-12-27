@@ -6,7 +6,7 @@ import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
 import type { GroupState } from '../../domain/fold'
-import type { Quantity, SignedOp } from '../../domain/types'
+import type { ItemSymbol, Quantity, SignedOp } from '../../domain/types'
 import type { ChainDef } from '../../domain/store'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { itemHistory } from '../../domain/itemHistory'
@@ -16,7 +16,7 @@ export interface LocalListController {
   error: string | null
   loading: boolean
   refresh(): Promise<void>
-  addItem(name: string, qty?: Quantity, listId?: string): Promise<void>
+  addItem(name: string, qty?: Quantity, listId?: string, symbol?: ItemSymbol | null): Promise<void>
   createList(name: string, color?: string): Promise<void>
   renameList(listId: string, name: string): Promise<void>
   deleteList(listId: string): Promise<void>
@@ -25,13 +25,13 @@ export interface LocalListController {
   deleteItem(itemId: string): Promise<void>
   updateItemDetails(
     itemId: string,
-    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string; symbol?: ItemSymbol | null },
   ): Promise<void>
   renameDevice(name: string): Promise<void>
   setProfileName(memberId: string, name: string): Promise<void>
   /** Maps every known device pubkey to its member id (from the control chain). */
   getMemberIdsByDevicePub(): Promise<Record<string, string>>
-  setAtHome(itemId: string, qty: Quantity): Promise<void>
+  setAtHome(itemId: string, qty: Quantity | null): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
   getOps(): Promise<SignedOp[]>
   sendChatMessage(text: string): Promise<void>
@@ -140,8 +140,8 @@ export function useLocalList(): LocalListController {
   )
 
   const addItem = useCallback(
-    (name: string, qty?: Quantity, listId?: string) => run(async (store) => {
-      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId)
+    (name: string, qty?: Quantity, listId?: string, symbol?: ItemSymbol | null) => run(async (store) => {
+      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId, symbol)
     }),
     [run],
   )
@@ -194,7 +194,7 @@ export function useLocalList(): LocalListController {
   )
 
   const setAtHome = useCallback(
-    async (itemId: string, qty: Quantity) => {
+    async (itemId: string, qty: Quantity | null) => {
       try {
         const store = await (storePromise())
         await store.setAtHome(itemId, qty)
@@ -219,16 +219,40 @@ export function useLocalList(): LocalListController {
     }
   }, [pendingStore, openStore, setError])
 
+  /** Maps every known device pubkey to its member id (from the control chain state). */
+  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
+    const controlState = (await loadControlChain(getAppDatabase())).state
+    const map: Record<string, string> = {}
+    for (const [devicePub, device] of Object.entries(controlState.devices)) {
+      map[devicePub] = device.memberId
+    }
+    return map
+  }, [])
+
   const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
     try {
       const store = await (storePromise())
       const ops = await store.getOps()
-      return itemHistory(ops, itemId)
+      const entries = itemHistory(ops, itemId)
+      if (entries.length === 0) return entries
+      // Enrich with the person (profile via member id) and the device name (user feedback).
+      const [state, memberIdsByDevicePub] = await Promise.all([
+        store.loadState(),
+        getMemberIdsByDevicePub(),
+      ])
+      return entries.map((entry) => {
+        const memberId = memberIdsByDevicePub[entry.devicePub]
+        return {
+          ...entry,
+          deviceName: state?.deviceNames[entry.devicePub] ?? null,
+          memberName: memberId !== undefined ? state?.profiles[memberId]?.name ?? null : null,
+        }
+      })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
       return []
     }
-  }, [pendingStore, openStore, setError])
+  }, [pendingStore, openStore, setError, getMemberIdsByDevicePub])
 
   const sendChatMessage = useCallback(
     (text: string) => run(async (store) => {
@@ -270,16 +294,6 @@ export function useLocalList(): LocalListController {
     }),
     [run],
   )
-
-  /** Maps every known device pubkey to its member id (from the control chain state). */
-  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
-    const controlState = (await loadControlChain(getAppDatabase())).state
-    const map: Record<string, string> = {}
-    for (const [devicePub, device] of Object.entries(controlState.devices)) {
-      map[devicePub] = device.memberId
-    }
-    return map
-  }, [])
 
   // ---- Store chains (SPEC §9) ----
 

@@ -209,6 +209,52 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Tile polish and list sorting (user feedback)
+
+- [x] The colored accent bar on the tile’s left edge is removed.
+- [x] Tile text scales with the tile: on mobile unchanged (small), on desktop noticeably bigger (name, quantity, note and the watermark emoji grow responsively).
+- [x] New sort modes „Liste A–Z“ and „Liste Z–A“ (by list name, item name within a list).
+
+## Detail view: Speichern and Abbrechen (user feedback)
+
+- [x] The detail view stages edits locally again: „Speichern“ (primary button) writes all changed fields in one op and closes the view, „Abbrechen“ discards and closes. „Zu kaufen“, „Gekauft“/„Reaktivieren“, „Löschen“ and the symbol picker stay immediate actions.
+- [x] Clearing „Noch zuhause“ with 0 now stores null (the schema previously rejected amount 0 — the op would have been dropped); fold test added.
+
+## OS emoji palette in the picker (user feedback)
+
+- [x] The emoji picker has a free-text input: the OS palette is reachable through it (mobile keyboard emoji page, Windows Win + ., macOS Ctrl+Cmd+Space) since no Web API can open those pickers; the first full emoji sequence is extracted automatically (Unicode property escapes incl. flags, keycaps, skin tones, ZWJ sequences) and accepted immediately. The curated grid stays as fast picks.
+
+## Item symbols, menu and unit simplification (user feedback)
+
+- [x] Items get their own symbol shown as a background watermark on the tile (extensible `ItemSymbol { kind: emoji }`, additive op field; old app versions strip it gracefully).
+- [x] The name is guessed from the typed item name (German lexicon ≈130 entries; exact → substring → fuzzy Levenshtein for typos); the user can pick manually („Symbol wählen“ in the item menu and detail view) and the choice is remembered per normalized name for future additions.
+- [x] Watermark style setting in „Einstellungen“ with live previews: gedeckt (default), monochrom, entsättigt, bunt.
+- [x] Long-press on any tile (including „abgehakt“) opens the item menu; for checked items it offers „Reaktivieren“, „Symbol wählen“; menu buttons have spacing.
+- [x] Tile text is prominent and centered (name, quantity right below, then note); quantities display “empty” for Stück/Dose/Packung/Flasche/Bund (Stück stays the canonical stored value) and „Liter“ for l.
+
+## Tile and detail-view batch (user feedback)
+
+- [x] Four square tiles per row (compact tile layout with small ⋯ button, two-line name).
+- [x] „Abgehakt“ tiles: identical content to open tiles (no timestamp, no strikethrough), only a gray background; tap opens the detail view, a long press re-activates the item.
+- [x] The item note is shown in the overview tiles.
+- [x] Detail view: all „Speichern“ buttons removed — selects save on change, number and text fields commit on blur/Enter.
+- [x] „Zu kaufen“ moved below „Noch zuhause“; a „Löschen“ button deletes the item and closes the view; a checked item offers „Reaktivieren“ instead of „Gekauft“.
+- [x] The category dropdown shows the category emoji.
+
+## Reload-safe URLs (user feedback)
+
+- [x] The URL hash encodes the active view (`#/liste`, `#/chat`, …): switching tabs updates the hash (back/forward works), a reload or a shared link reopens that view, and the join link flow (`#/join/…`) is unaffected.
+
+## Grouping configuration (user feedback)
+
+- [x] A „Gruppierung“ button next to „Listen“ in the overview header opens a new full-screen view where the groupings „Nach Liste“ and „Nach Kategorie“ can be enabled/disabled and reordered (up/down). The configuration persists locally (zod-validated).
+- [x] With groupings enabled, the overview renders hierarchical group headings (list names alphabetically, categories in aisle order) with the tiles below; nested grouping applies in the configured order. The „Abgehakt“ section stays ungrouped.
+
+## Item history („Verlauf“) fixed (user feedback)
+
+- [x] The history was always empty: it parsed the op content with a nested `body.hlc` that never exists (the content is the flat signed op body). Now it reads the real shape, so entries appear.
+- [x] Entries show what happened in German (Erstellt/Gekauft/Zurückgeholt/Geändert/Gelöscht/Wiederhergestellt) plus details (new quantity, note, which fields changed), when (full date+time), and by whom: person name with device name (“Anna (Smartphone)”), device name only, or the short device id as last resort. Stable event-id list keys replace the colliding time keys.
+
 ## Checked items as tiles (user feedback)
 
 - [x] The "Abgehakt" section uses the same square tiles as the open items, but with a gray background, struck-through name and the relative checked time as subtitle; tapping a checked tile un-checks it (undo), the menu still offers delete.

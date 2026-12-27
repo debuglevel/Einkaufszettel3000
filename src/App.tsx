@@ -10,6 +10,7 @@ import JoinScreen from './features/join/JoinScreen'
 import SettingsView from './features/settings/SettingsView'
 import { useChat } from './features/chat/useChat'
 import { loadLastTab, saveLastTab } from './lib/settings'
+import { readViewHash } from './lib/viewHash'
 
 type Tab = 'liste' | 'chat' | 'gruppe' | 'technik' | 'stores' | 'rezept' | 'mehr'
 
@@ -26,6 +27,12 @@ const NAV_ITEMS: ReadonlyArray<{ id: Tab; label: string; icon: string }> = [
 const JOIN_HASH_PATTERN = /^#\/join\/(.*)$/
 const TAB_IDS = NAV_ITEMS.map((item) => item.id)
 
+/** The tab id encoded in a `#/<tab>` hash, or null (join links never match). */
+function readTabHash(hash: string): Tab | null {
+  const id = readViewHash(hash, TAB_IDS)
+  return id === null ? null : (id as Tab)
+}
+
 /** Extract the encoded join payload from `#/join/<payload>` (null = normal app). */
 export function readJoinFragment(hash: string): string | null {
   const match = hash.match(JOIN_HASH_PATTERN)
@@ -34,6 +41,10 @@ export function readJoinFragment(hash: string): string | null {
 
 export default function App(): ReactElement {
   const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const fromHash = readTabHash(window.location.hash)
+    if (fromHash !== null) {
+      return fromHash
+    }
     const stored = loadLastTab(TAB_IDS)
     return stored !== null && TAB_IDS.includes(stored as Tab) ? (stored as Tab) : 'liste'
   })
@@ -41,7 +52,13 @@ export default function App(): ReactElement {
   const chat = useChat()
 
   useEffect(() => {
-    const onHashChange = () => setJoinFragment(readJoinFragment(window.location.hash))
+    const onHashChange = () => {
+      setJoinFragment(readJoinFragment(window.location.hash))
+      const tab = readTabHash(window.location.hash)
+      if (tab !== null) {
+        setActiveTab(tab)
+      }
+    }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
@@ -50,6 +67,23 @@ export default function App(): ReactElement {
   useEffect(() => {
     saveLastTab(activeTab)
   }, [activeTab])
+
+  // Reload-safe URL (user feedback): keep the hash in sync with the active tab.
+  // replaceState avoids polluting the history; navigation uses openTab instead.
+  useEffect(() => {
+    if (joinFragment === null && (window.location.hash === '' || window.location.hash === '#')) {
+      window.history.replaceState(null, '', `#/${activeTab}`)
+    }
+  }, [activeTab, joinFragment])
+
+  /** Switching a tab also updates the URL hash (reload-safe, back-button friendly). */
+  const openTab = (tab: Tab): void => {
+    setActiveTab(tab)
+    const target = `#/${tab}`
+    if (window.location.hash !== target) {
+      window.location.hash = target
+    }
+  }
 
   if (joinFragment !== null) {
     return (
@@ -82,7 +116,7 @@ export default function App(): ReactElement {
                 className={`flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.6875rem] font-semibold transition-colors ${
                   active ? 'bg-primary-soft text-primary-strong' : 'text-ink-muted hover:text-ink'
                 }`}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => openTab(item.id)}
                 aria-label={item.label}
                 aria-current={active ? 'page' : undefined}
               >

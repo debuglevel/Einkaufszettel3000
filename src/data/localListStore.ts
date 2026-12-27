@@ -3,7 +3,7 @@ import { foldOps } from '../domain/fold'
 import type { GroupState } from '../domain/fold'
 import { createHybridClock, isFutureHlc, nextHlc, observeHlc } from '../domain/hlc'
 import type { HybridClockState } from '../domain/hlc'
-import type { OpBody, Quantity, SignedOp } from '../domain/types'
+import type { ItemSymbol, OpBody, Quantity, SignedOp } from '../domain/types'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
 import type { ControlState } from '../domain/control'
 import type { OpsRepository } from './opsRepository'
@@ -316,12 +316,13 @@ export class LocalListStore {
     qty: Quantity = { amount: 1, unit: 'Stk' },
     note?: string,
     listId: string = DEFAULT_LIST_ID,
+    symbol?: ItemSymbol | null,
   ): Promise<string> {
     await this.ensureDefaultList()
     const itemId = crypto.randomUUID()
     await this.appendOp(
       'item.create',
-      { itemId, listId, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID },
+      { itemId, listId, name, qty, note: note ?? undefined, categoryId: DEFAULT_CATEGORY_ID, symbol: symbol ?? undefined },
     )
     return itemId
   }
@@ -342,7 +343,7 @@ export class LocalListStore {
   /** Updates editable item details (SPEC §8.5, user feedback): name, qty, note, category, list. */
   public async updateItemDetails(
     itemId: string,
-    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string; symbol?: ItemSymbol | null },
   ): Promise<void> {
     if (Object.keys(fields).length === 0) return
     await this.appendOp('item.update', { itemId, fields })
@@ -362,7 +363,7 @@ export class LocalListStore {
     await this.appendOp('profile.set', { memberId, name: trimmed })
   }
 
-  public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
+  public async setAtHome(itemId: string, qty: Quantity | null): Promise<void> {
     await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
   }
 

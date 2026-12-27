@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactElement } from 'react'
 import { useLocalList } from './useLocalList'
 import { selectList, selectOpenItems, selectCheckedItems } from '../../domain/selectors'
 import { sortItems } from '../../domain/sort'
@@ -7,10 +8,13 @@ import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
 import { visibleListIds, toggleListId, type ListSelection } from '../../domain/listFilter'
 import { toBuyQuantity } from '../../domain/quantity'
-import { parseHlc } from '../../domain/hlc'
-import { chatTimeAgoLabel } from '../../domain/selectors'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
+import { loadEmojiWatermarkStyle, loadGrouping, saveGrouping } from '../../lib/settings'
+import type { EmojiWatermarkStyle, GroupingSetting } from '../../lib/settings'
+import { groupItems } from '../../domain/grouping'
+import type { ItemGroupNode } from '../../domain/grouping'
+import GroupingView from '../grouping/GroupingView'
 import { DEFAULT_LIST_ID } from '../../data/localListStore'
 import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
@@ -20,13 +24,67 @@ import ItemMenu from './ItemMenu'
 import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
 import InlineEditableName from '../../ui/InlineEditableName'
+import EmojiPickerView from './EmojiPickerView'
+import { guessItemEmoji } from '../../domain/itemEmoji'
+import { recallEmoji, rememberEmoji } from '../../lib/emojiMemory'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 
-/** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
-function checkedAgoLabel(item: ItemState): string {
-  if (item.doneHlc === null) return ''
-  const parsed = parseHlc(item.doneHlc)
-  return parsed === null ? '' : chatTimeAgoLabel(parsed.wallMs, Date.now())
+/** A grouping node rendered as heading plus either nested groups or a tile grid. */
+function TileGroup(props: {
+  group: ItemGroupNode
+  depth: number
+  watermarkStyle: EmojiWatermarkStyle
+  onTapCheck: boolean
+  onCheck: (itemId: string) => void
+  onOpenDetail: (itemId: string) => void
+  onOpenMenu: (itemId: string) => void
+}): ReactElement {
+  const heading = props.depth === 0
+    ? 'text-sm font-bold'
+    : 'text-xs font-bold text-ink-muted'
+  return (
+    <section>
+      <h3 className={heading}>
+        {props.group.emoji !== null ? `${props.group.emoji} ` : ''}{props.group.label}
+      </h3>
+      {props.group.subgroups.length > 0 ? (
+        <div className="mt-2 flex flex-col gap-3">
+          {props.group.subgroups.map((subgroup) => (
+            <TileGroup
+              key={subgroup.label}
+              group={subgroup}
+              depth={props.depth + 1}
+              watermarkStyle={props.watermarkStyle}
+              onTapCheck={props.onTapCheck}
+              onCheck={props.onCheck}
+              onOpenDetail={props.onOpenDetail}
+              onOpenMenu={props.onOpenMenu}
+            />
+          ))}
+        </div>
+      ) : (
+        <ul className="mt-2 grid grid-cols-4 gap-2">
+          {props.group.items.map((item) => (
+            <ListTile
+              key={item.itemId}
+              itemId={item.itemId}
+              name={item.name}
+              qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+              qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+              categoryId={item.categoryId}
+              note={item.note}
+              symbol={item.symbol}
+              watermarkStyle={props.watermarkStyle}
+              onTapCheck={props.onTapCheck}
+              onCheck={props.onCheck}
+              onOpenDetail={props.onOpenDetail}
+              onOpenMenu={props.onOpenMenu}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
 }
 
 export default function LocalListView() {
@@ -49,8 +107,17 @@ export default function LocalListView() {
   const [undoItemId, setUndoItemId] = useState<string | null>(null)
   const [tapBehaviour, setTapBehaviour] = useState<TapBehaviour>('check')
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
+  const [emojiPickerItemId, setEmojiPickerItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [renamingListId, setRenamingListId] = useState<string | null>(null)
+  const [groupings, setGroupings] = useState<GroupingSetting[]>(() => loadGrouping())
+  const [watermarkStyle, setWatermarkStyle] = useState<EmojiWatermarkStyle>(() => loadEmojiWatermarkStyle())
+  const [groupingOpen, setGroupingOpen] = useState(false)
+
+  const updateGroupings = (next: GroupingSetting[]): void => {
+    setGroupings(next)
+    saveGrouping(next)
+  }
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
@@ -77,13 +144,17 @@ export default function LocalListView() {
 
   useEffect(() => {
     const handleSettingsChange = (event: Event) => {
-      const detail = (event as CustomEvent).detail as { behaviour?: unknown } | null
+      const detail = (event as CustomEvent).detail as { behaviour?: unknown; watermarkStyle?: unknown } | null
       if (detail !== null && (detail.behaviour === 'check' || detail.behaviour === 'details')) {
         setTapBehaviour(detail.behaviour)
+      }
+      if (detail !== null && typeof detail.watermarkStyle === 'string') {
+        setWatermarkStyle(detail.watermarkStyle as EmojiWatermarkStyle)
       }
     }
     window.addEventListener('settings-changed', handleSettingsChange)
     setTapBehaviour(loadTapBehaviour())
+    setWatermarkStyle(loadEmojiWatermarkStyle())
     return () => window.removeEventListener('settings-changed', handleSettingsChange)
   }, [])
 
@@ -105,7 +176,10 @@ export default function LocalListView() {
     }
     const parsed = parseItemInput(name)
     setNewItemName('')
-    await addItem(parsed.name, parsed.qty ?? undefined, targetListId)
+    // Symbol: the remembered choice wins, otherwise the lexicon guess (user feedback).
+    const recalled = recallEmoji(parsed.name)
+    const symbol = recalled !== null ? { kind: 'emoji' as const, emoji: recalled } : guessItemEmoji(parsed.name)
+    await addItem(parsed.name, parsed.qty ?? undefined, targetListId, symbol)
   }, [newItemName, addItem, targetListId])
 
   const handleCheck = useCallback(
@@ -142,12 +216,17 @@ export default function LocalListView() {
         void openDetail(menuItemId)
       } else if (action === 'abcheck' && menuItemId !== null) {
         void handleCheck(menuItemId)
+      } else if (action === 'reactivate' && menuItemId !== null) {
+        void undoCheckItem(menuItemId)
+      } else if (action === 'symbol' && menuItemId !== null) {
+        setEmojiPickerItemId(menuItemId)
+        return
       } else if (action === 'delete' && menuItemId !== null) {
         void deleteItem(menuItemId)
       }
       setMenuItemId(null)
     },
-    [menuItemId, openDetail, handleCheck, deleteItem],
+    [menuItemId, openDetail, handleCheck, undoCheckItem, deleteItem],
   )
 
   const handleListToggle = useCallback(
@@ -202,7 +281,8 @@ export default function LocalListView() {
   }
   const visibleItems = items.filter(matchesViewFilters)
   const visibleCheckedItems = checkedItems.filter(matchesViewFilters)
-  const displayedItems = sortMode === 'manual' ? visibleItems : sortItems(visibleItems, sortMode)
+  const listNameFor = (listId: string): string => state.lists[listId]?.name ?? listId
+  const displayedItems = sortMode === 'manual' ? visibleItems : sortItems(visibleItems, sortMode, listNameFor)
   const menuItem = menuItemId !== null ? state.items[menuItemId] : undefined
   const detailItem = detailItemId !== null ? state.items[detailItemId] : undefined
   return (
@@ -210,6 +290,14 @@ export default function LocalListView() {
       <header className="flex items-center gap-2">
         <h1 className="text-lg font-bold">Einkaufszettel</h1>
         <div className="ml-auto flex gap-1">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+            onClick={() => setGroupingOpen(true)}
+            aria-label="Gruppierung konfigurieren"
+          >
+            Gruppierung
+          </button>
           <button
             type="button"
             className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
@@ -259,6 +347,8 @@ export default function LocalListView() {
           onChange={(event) => setSortMode(event.target.value as SortMode)}
           aria-label="Sortierung"
         >
+          <option value="list-asc">Liste A–Z</option>
+          <option value="list-desc">Liste Z–A</option>
           <option value="name-asc">Name A–Z</option>
           <option value="name-desc">Name Z–A</option>
           <option value="newest">Am neuesten</option>
@@ -307,22 +397,48 @@ export default function LocalListView() {
         </div>
       ) : null}
 
-      <ul className="grid grid-cols-2 gap-3">
-        {displayedItems.map((item) => (
-          <ListTile
-            key={item.itemId}
-            itemId={item.itemId}
-            name={item.name}
-            qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
-            qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
-            categoryId={item.categoryId}
-            onTapCheck={tapBehaviour === 'check'}
-            onCheck={(itemId) => void handleCheck(itemId)}
-            onOpenDetail={(itemId) => void openDetail(itemId)}
-            onOpenMenu={(itemId) => setMenuItemId(itemId)}
-          />
-        ))}
-      </ul>
+      {(() => {
+        const enabledGroupingKinds = groupings.filter((grouping) => grouping.enabled).map((grouping) => grouping.kind)
+        if (enabledGroupingKinds.length === 0 || visibleItems.length === 0) {
+          return (
+            <ul className="grid grid-cols-4 gap-2">
+              {displayedItems.map((item) => (
+                <ListTile
+                  key={item.itemId}
+                  itemId={item.itemId}
+                  name={item.name}
+                  qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+                  qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+                  categoryId={item.categoryId}
+                  note={item.note}
+                  symbol={item.symbol}
+                  watermarkStyle={watermarkStyle}
+                  onTapCheck={tapBehaviour === 'check'}
+                  onCheck={(itemId) => void handleCheck(itemId)}
+                  onOpenDetail={(itemId) => void openDetail(itemId)}
+                  onOpenMenu={(itemId) => setMenuItemId(itemId)}
+                />
+              ))}
+            </ul>
+          )
+        }
+        return (
+          <div className="flex flex-col gap-3">
+            {groupItems(visibleItems, enabledGroupingKinds, (listId) => state.lists[listId]?.name ?? listId).map((group) => (
+              <TileGroup
+                key={group.label}
+                group={group}
+                depth={0}
+                watermarkStyle={watermarkStyle}
+                onTapCheck={tapBehaviour === 'check'}
+                onCheck={(itemId) => void handleCheck(itemId)}
+                onOpenDetail={(itemId) => void openDetail(itemId)}
+                onOpenMenu={(itemId) => setMenuItemId(itemId)}
+              />
+            ))}
+          </div>
+        )
+      })()}
 
 
       {visibleCheckedItems.length > 0 ? (
@@ -331,7 +447,7 @@ export default function LocalListView() {
             Abgehakt
             <span className="font-normal">({visibleCheckedItems.length})</span>
           </h2>
-          <ul className="mt-2 grid grid-cols-2 gap-3">
+          <ul className="mt-2 grid grid-cols-4 gap-2">
             {visibleCheckedItems.map((item) => (
               <ListTile
                 key={item.itemId}
@@ -340,12 +456,14 @@ export default function LocalListView() {
                 qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
                 qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
                 categoryId={item.categoryId}
+                note={item.note}
+                symbol={item.symbol}
+                watermarkStyle={watermarkStyle}
                 onTapCheck={false}
                 onCheck={(itemId) => void undoCheckItem(itemId)}
                 onOpenDetail={(itemId) => void openDetail(itemId)}
                 onOpenMenu={(itemId) => setMenuItemId(itemId)}
                 checked
-                subtitle={checkedAgoLabel(item)}
               />
             ))}
           </ul>
@@ -365,8 +483,24 @@ export default function LocalListView() {
       {menuItem !== undefined ? (
         <ItemMenu
           itemName={menuItem.name}
+          checked={menuItem.done}
           onSelect={handleMenuSelect}
           onClose={() => setMenuItemId(null)}
+        />
+      ) : null}
+
+      {emojiPickerItemId !== null && state.items[emojiPickerItemId] !== undefined ? (
+        <EmojiPickerView
+          current={state.items[emojiPickerItemId]?.symbol?.emoji ?? null}
+          onPick={(emoji) => {
+            const item = state.items[emojiPickerItemId]
+            if (item !== undefined) {
+              void updateItemDetails(emojiPickerItemId, { symbol: { kind: 'emoji', emoji } })
+              rememberEmoji(item.name, emoji)
+            }
+            setEmojiPickerItemId(null)
+          }}
+          onClose={() => setEmojiPickerItemId(null)}
         />
       ) : null}
       {detailItem !== undefined ? (
@@ -380,6 +514,8 @@ export default function LocalListView() {
             note: detailItem.note,
             listId: detailItem.listId,
             categoryId: detailItem.categoryId,
+            done: detailItem.done,
+            symbol: detailItem.symbol,
           }}
           lists={listIds.map((id) => ({ listId: id, name: state.lists[id]?.name ?? id }))}
           onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}
@@ -390,7 +526,23 @@ export default function LocalListView() {
             void handleCheck(detailItem.itemId)
             closeDetail()
           }}
+          onUncheck={() => {
+            void undoCheckItem(detailItem.itemId)
+            closeDetail()
+          }}
+          onDelete={() => {
+            void deleteItem(detailItem.itemId)
+            closeDetail()
+          }}
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}
+        />
+      ) : null}
+
+      {groupingOpen ? (
+        <GroupingView
+          groupings={groupings}
+          onChange={updateGroupings}
+          onClose={() => setGroupingOpen(false)}
         />
       ) : null}
 
@@ -466,8 +618,6 @@ export default function LocalListView() {
           </div>
         </div>
       ) : null}
-
-      <p className="mt-auto pb-2 text-center text-xs text-ink-muted">Lokal gespeichert – funktioniert auch offline.</p>
     </div>
   )
 }

@@ -10,6 +10,7 @@ import type {
   GeoPosition,
   HlcString,
   ImportSource,
+  ItemSymbol,
   PriceObservation,
   Quantity,
   SignedOp,
@@ -35,6 +36,8 @@ export interface ItemState {
   categoryId: string
   productRef: string | null
   source: ImportSource | null
+  /** Optional item symbol (user feedback); “null” falls back to the category emoji. */
+  symbol: ItemSymbol | null
   done: boolean
   doneHlc: HlcString | null
   doneStoreId: string | null
@@ -206,6 +209,7 @@ function applyItemOp(state: GroupState, body: OpBody, event: Event): void {
       categoryId: payload.categoryId,
       productRef: payload.productRef ?? null,
       source: payload.source ?? null,
+      symbol: payload.symbol ?? null,
       done: false,
       doneHlc: null,
       doneStoreId: null,
@@ -241,6 +245,9 @@ function applyItemOp(state: GroupState, body: OpBody, event: Event): void {
     }
     if (fields.categoryId !== undefined) {
       updated.categoryId = fields.categoryId
+    }
+    if (fields.symbol !== undefined) {
+      updated.symbol = fields.symbol
     }
     if (fields.productRef !== undefined) {
       updated.productRef = fields.productRef

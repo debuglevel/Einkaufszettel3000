@@ -13,7 +13,7 @@ describe('buildDetailView', () => {
     const item = state.items['item-1']
     if (item === undefined) throw new Error('missing item')
     const view = buildDetailView(item, [
-      { devicePub: 'x', time: '10:00', action: 'create', qty: { amount: 1000, unit: 'g' }, note: null },
+      { devicePub: 'x', time: '10:00', action: 'create', qty: { amount: 1000, unit: 'g' }, note: null, changedFields: [], eventId: 'e1', memberName: null, deviceName: null },
     ])
     expect(view.toBuy).toEqual({ amount: 1, unit: 'Stk' })
   })

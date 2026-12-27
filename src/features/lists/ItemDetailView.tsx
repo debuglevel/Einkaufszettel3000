@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import type { ReactElement } from 'react'
-import { UNITS, unitDisplay } from '../../domain/types'
-import type { Quantity, Unit } from '../../domain/types'
+import { EDITABLE_UNITS, formatQuantity, unitSelectLabel } from '../../domain/types'
+import type { ItemSymbol, Quantity, Unit } from '../../domain/types'
 import { CATEGORIES } from '../../domain/categories'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { toBuyQuantity } from '../../domain/quantity'
+import { categoryVisual } from '../../ui/categoryVisual'
+import EmojiPickerView from './EmojiPickerView'
+import { rememberEmoji } from '../../lib/emojiMemory'
 
 export interface ItemDetailViewProps {
   item: {
@@ -15,30 +18,113 @@ export interface ItemDetailViewProps {
     note: string | null
     listId: string
     categoryId: string
+    /** Whether the item is already bought („abgehakt“). */
+    done: boolean
+    /** The item symbol (null falls back to the category emoji). */
+    symbol: ItemSymbol | null
   }
   /** Selectable lists for the „Liste“ editor (SPEC §8.5, user feedback). */
   lists: { listId: string; name: string }[]
   history: readonly ItemHistoryEntry[]
   onClose(): void
   onCheck(): void
-  onSetAtHome(qty: Quantity): void
-  onUpdateDetails(fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string }): void
+  /** Re-activates a checked item (user feedback). */
+  onUncheck(): void
+  /** Deletes the item from the detail view (user feedback). */
+  onDelete(): void
+  onSetAtHome(qty: Quantity | null): void
+  onUpdateDetails(fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string; symbol?: ItemSymbol | null }): void
+}
+
+const ACTION_LABELS: Record<ItemHistoryEntry['action'], string> = {
+  create: 'Erstellt',
+  check: 'Gekauft',
+  uncheck: 'Zurückgeholt',
+  update: 'Geändert',
+  delete: 'Gelöscht',
+  restore: 'Wiederhergestellt',
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Name',
+  qty: 'Menge',
+  atHome: 'Zuhause',
+  note: 'Notiz',
+  categoryId: 'Kategorie',
+  listId: 'Liste',
+}
+
+/** “Anna (Smartphone)”, device name only, or the short device id as last resort. */
+function whoLabel(entry: ItemHistoryEntry): string {
+  if (entry.memberName !== null) {
+    return entry.deviceName !== null && entry.deviceName !== entry.memberName
+      ? `${entry.memberName} (${entry.deviceName})`
+      : entry.memberName
+  }
+  return entry.deviceName ?? entry.devicePub.slice(0, 4)
+}
+
+/** Human summary of what changed (quantity, note, which fields). */
+function entryDetail(entry: ItemHistoryEntry): string | null {
+  const parts: string[] = []
+  if (entry.qty !== null) {
+    parts.push(`Menge ${formatQuantity(entry.qty.amount, entry.qty.unit)}`)
+  }
+  if (entry.note !== null) {
+    parts.push(`Notiz „${entry.note}“`)
+  }
+  for (const field of entry.changedFields) {
+    const label = FIELD_LABELS[field]
+    if (label !== undefined && !parts.some((part) => part.startsWith(label))) {
+      parts.push(label)
+    }
+  }
+  return parts.length === 0 ? null : parts.join(', ')
 }
 
 /** Detail view for an item (SPEC §8.5) with editable Menge, Notiz, Kategorie and Liste. */
 export default function ItemDetailView(props: ItemDetailViewProps): ReactElement {
-  const { item, history, onClose, onCheck, onSetAtHome, onUpdateDetails, lists } = props
+  const { item, history, onClose, onCheck, onUncheck, onDelete, onSetAtHome, onUpdateDetails, lists } = props
   const [qtyAmount, setQtyAmount] = useState<number>(item.qty.amount)
-  const [qtyUnit, setQtyUnit] = useState<Unit>(item.qty.unit)
+  const [qtyUnit, setQtyUnit] = useState<Unit>(EDITABLE_UNITS.includes(item.qty.unit) ? item.qty.unit : 'Stk')
   const [atHomeAmount, setAtHomeAmount] = useState<number>(item.atHome?.amount ?? 0)
-  const [atHomeUnit, setAtHomeUnit] = useState<Unit>(item.atHome?.unit ?? item.qty.unit)
+  const [atHomeUnit, setAtHomeUnit] = useState<Unit>(EDITABLE_UNITS.includes(item.atHome?.unit ?? item.qty.unit) ? (item.atHome?.unit ?? item.qty.unit) : 'Stk')
   const [note, setNote] = useState<string>(item.note ?? '')
   const [categoryId, setCategoryId] = useState<string>(item.categoryId)
   const [listId, setListId] = useState<string>(item.listId)
+  const [symbolPickerOpen, setSymbolPickerOpen] = useState(false)
   const toBuy = toBuyQuantity(item.qty, item.atHome)
+  const symbolEmoji = item.symbol?.emoji ?? categoryVisual(item.categoryId).emoji
 
-  const handleSaveAtHome = () => {
-    onSetAtHome({ amount: atHomeAmount, unit: atHomeUnit })
+  // Edits are staged locally and saved with „Speichern“; “Abbrechen” discards them (user feedback).
+  const handleSave = (): void => {
+    const qtyAmountValid = Number.isFinite(qtyAmount) && qtyAmount > 0
+    const nextQtyAmount = qtyAmountValid ? qtyAmount : item.qty.amount
+    if (!qtyAmountValid) setQtyAmount(item.qty.amount)
+
+    const fields: { qty?: Quantity; note?: string; categoryId?: string; listId?: string } = {}
+    if (nextQtyAmount !== item.qty.amount || qtyUnit !== item.qty.unit) {
+      fields.qty = { amount: nextQtyAmount, unit: qtyUnit }
+    }
+    if (note !== (item.note ?? '')) {
+      fields.note = note
+    }
+    if (categoryId !== item.categoryId) {
+      fields.categoryId = categoryId
+    }
+    if (listId !== item.listId) {
+      fields.listId = listId
+    }
+    if (Object.keys(fields).length > 0) {
+      onUpdateDetails(fields)
+    }
+
+    const nextAtHomeAmount = Number.isFinite(atHomeAmount) && atHomeAmount >= 0 ? atHomeAmount : (item.atHome?.amount ?? 0)
+    if (nextAtHomeAmount !== (item.atHome?.amount ?? 0) || atHomeUnit !== (item.atHome?.unit ?? item.qty.unit)) {
+      // 0 means „nothing at home“ and is stored as cleared (null).
+      onSetAtHome(nextAtHomeAmount === 0 ? null : { amount: nextAtHomeAmount, unit: atHomeUnit })
+    }
+    onClose()
   }
 
   return (
@@ -73,24 +159,10 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 onChange={(event) => setQtyUnit(event.target.value as Unit)}
                 aria-label="Menge: Einheit"
               >
-                {UNITS.map((unit) => (
-                  <option key={unit} value={unit}>{unitDisplay(unit)}</option>
+                {EDITABLE_UNITS.map((unit) => (
+                  <option key={unit} value={unit}>{unitSelectLabel(unit)}</option>
                 ))}
               </select>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onUpdateDetails({ qty: { amount: qtyAmount, unit: qtyUnit } })}
-              >
-                Speichern
-              </button>
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="font-semibold">Zu kaufen</dt>
-            <dd>
-              {toBuy.amount} {unitDisplay(toBuy.unit)}
-              {toBuy.amount === 0 ? ' (genug zuhause)' : ''}
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -111,11 +183,17 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 onChange={(event) => setAtHomeUnit(event.target.value as Unit)}
                 aria-label="Noch zuhause: Einheit"
               >
-                {UNITS.map((unit) => (
-                  <option key={unit} value={unit}>{unitDisplay(unit)}</option>
+                {EDITABLE_UNITS.map((unit) => (
+                  <option key={unit} value={unit}>{unitSelectLabel(unit)}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={handleSaveAtHome}>Speichern</button>
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 py-2">
+            <dt className="font-semibold">Zu kaufen</dt>
+            <dd>
+              {formatQuantity(toBuy.amount, toBuy.unit)}
+              {toBuy.amount === 0 ? ' (genug zuhause)' : ''}
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -128,13 +206,6 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 aria-label="Notiz"
                 placeholder="Notiz"
               />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onUpdateDetails({ note })}
-              >
-                Speichern
-              </button>
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -150,8 +221,19 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                   <option key={list.listId} value={list.listId}>{list.name}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ listId })}>
-                Speichern
+            </dd>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <dt className="font-semibold">Symbol</dt>
+            <dd>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                aria-label="Symbol ändern"
+                onClick={() => setSymbolPickerOpen(true)}
+              >
+                <span aria-hidden="true" className="text-lg leading-none">{symbolEmoji}</span>
+                Ändern
               </button>
             </dd>
           </div>
@@ -165,26 +247,54 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 aria-label="Kategorie"
               >
                 {CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
+                  <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ categoryId })}>
-                Speichern
-              </button>
             </dd>
           </div>
         </dl>
 
-        <button type="button" className="btn btn-primary mt-6 w-full" onClick={onCheck}>Gekauft</button>
+        <div className="mt-6 flex flex-col gap-2">
+          <button type="button" className="btn btn-primary w-full" onClick={handleSave}>Speichern</button>
+          <button type="button" className="btn btn-secondary w-full" onClick={onClose}>Abbrechen</button>
+        </div>
+        <div className="mt-2 flex flex-col gap-2">
+          {item.done ? (
+            <button type="button" className="btn btn-primary w-full" onClick={onUncheck}>Reaktivieren</button>
+          ) : (
+            <button type="button" className="btn btn-primary w-full" onClick={onCheck}>Gekauft</button>
+          )}
+          <button type="button" className="btn btn-secondary-danger w-full" onClick={onDelete}>Löschen</button>
+        </div>
 
         <details className="mt-4">
           <summary className="cursor-pointer font-semibold">Verlauf</summary>
-          <ul className="ml-4 mt-2 list-disc text-sm text-ink-muted">
-            {history.map((entry) => (
-              <li key={entry.time}>{entry.action}</li>
-            ))}
+          <ul className="ml-4 mt-2 list-disc space-y-1 text-sm text-ink-muted">
+            {history.map((entry) => {
+              const detail = entryDetail(entry)
+              return (
+                <li key={entry.eventId}>
+                  <span className="font-semibold text-ink">{ACTION_LABELS[entry.action]}</span>
+                  {detail !== null ? `: ${detail}` : ''}
+                  {' — '}
+                  {whoLabel(entry)}, {entry.time}
+                </li>
+              )
+            })}
           </ul>
         </details>
+
+        {symbolPickerOpen ? (
+          <EmojiPickerView
+            current={item.symbol?.emoji ?? null}
+            onPick={(emoji) => {
+              onUpdateDetails({ symbol: { kind: 'emoji', emoji } })
+              rememberEmoji(item.name, emoji)
+              setSymbolPickerOpen(false)
+            }}
+            onClose={() => setSymbolPickerOpen(false)}
+          />
+        ) : null}
       </div>
     </section>
   )

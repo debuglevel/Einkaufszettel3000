@@ -2,6 +2,8 @@
 export type SortMode =
   | 'category-asc'
   | 'category-desc'
+  | 'list-asc'
+  | 'list-desc'
   | 'name-asc'
   | 'name-desc'
   | 'newest'
@@ -16,6 +18,8 @@ export interface SortableItem {
   done: boolean
   createdHlc: string
   lastHlc?: string
+  /** Required for the list sort modes. */
+  listId?: string
 }
 
 function byName(a: { name: string }, b: { name: string }): number {
@@ -24,11 +28,16 @@ function byName(a: { name: string }, b: { name: string }): number {
 
 /** Sort items by the given mode.
  *  - `category-asc` / `category-desc` — by categoryId, name A–Z within a category.
+ *  - `list-asc` / `list-desc` — by list name (A–Z / Z–A), name within a list.
  *  - `name-asc` / `name-desc` — by name alphabetically (case-insensitive).
  *  - `newest` — newest first (lastHlc, then createdHlc); `oldest` — reversed.
  *  - `manual` — keep the given order.
  */
-export function sortItems<T extends SortableItem>(items: T[], mode: SortMode = 'category-asc'): T[] {
+export function sortItems<T extends SortableItem>(
+  items: T[],
+  mode: SortMode = 'category-asc',
+  listName?: (listId: string) => string,
+): T[] {
   const sorted = [...items]
 
   switch (mode) {
@@ -37,6 +46,18 @@ export function sortItems<T extends SortableItem>(items: T[], mode: SortMode = '
       const direction = mode === 'category-desc' ? -1 : 1
       sorted.sort((a, b) => {
         if (a.categoryId !== b.categoryId) return direction * a.categoryId.localeCompare(b.categoryId)
+        return byName(a, b)
+      })
+      break
+    }
+    case 'list-asc':
+    case 'list-desc': {
+      const direction = mode === 'list-desc' ? -1 : 1
+      const nameOf = listName ?? ((listId: string) => listId)
+      sorted.sort((a, b) => {
+        const listA = nameOf(a.listId ?? '')
+        const listB = nameOf(b.listId ?? '')
+        if (listA !== listB) return direction * listA.localeCompare(listB, 'de')
         return byName(a, b)
       })
       break
