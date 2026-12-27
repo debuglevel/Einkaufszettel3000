@@ -15,12 +15,18 @@ export interface ItemDetailViewProps {
     note: string | null
     listId: string
     categoryId: string
+    /** Whether the item is already bought („abgehakt“). */
+    done: boolean
   }
   /** Selectable lists for the „Liste“ editor (SPEC §8.5, user feedback). */
   lists: { listId: string; name: string }[]
   history: readonly ItemHistoryEntry[]
   onClose(): void
   onCheck(): void
+  /** Re-activates a checked item (user feedback). */
+  onUncheck(): void
+  /** Deletes the item from the detail view (user feedback). */
+  onDelete(): void
   onSetAtHome(qty: Quantity): void
   onUpdateDetails(fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string }): void
 }
@@ -73,7 +79,7 @@ function entryDetail(entry: ItemHistoryEntry): string | null {
 
 /** Detail view for an item (SPEC §8.5) with editable Menge, Notiz, Kategorie and Liste. */
 export default function ItemDetailView(props: ItemDetailViewProps): ReactElement {
-  const { item, history, onClose, onCheck, onSetAtHome, onUpdateDetails, lists } = props
+  const { item, history, onClose, onCheck, onUncheck, onDelete, onSetAtHome, onUpdateDetails, lists } = props
   const [qtyAmount, setQtyAmount] = useState<number>(item.qty.amount)
   const [qtyUnit, setQtyUnit] = useState<Unit>(item.qty.unit)
   const [atHomeAmount, setAtHomeAmount] = useState<number>(item.atHome?.amount ?? 0)
@@ -83,8 +89,38 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
   const [listId, setListId] = useState<string>(item.listId)
   const toBuy = toBuyQuantity(item.qty, item.atHome)
 
-  const handleSaveAtHome = () => {
-    onSetAtHome({ amount: atHomeAmount, unit: atHomeUnit })
+  // Everything saves on change (user feedback): selects save immediately, number
+  // and text fields commit on blur/Enter (no op spam per keystroke).
+  const commitQty = (): void => {
+    if (!Number.isFinite(qtyAmount) || qtyAmount < 0) {
+      setQtyAmount(item.qty.amount)
+      return
+    }
+    if (qtyAmount !== item.qty.amount || qtyUnit !== item.qty.unit) {
+      onUpdateDetails({ qty: { amount: qtyAmount, unit: qtyUnit } })
+    }
+  }
+  const commitAtHome = (): void => {
+    const storedAmount = item.atHome?.amount ?? 0
+    const storedUnit = item.atHome?.unit ?? item.qty.unit
+    if (!Number.isFinite(atHomeAmount) || atHomeAmount < 0) {
+      setAtHomeAmount(storedAmount)
+      return
+    }
+    if (atHomeAmount !== storedAmount || atHomeUnit !== storedUnit) {
+      onSetAtHome({ amount: atHomeAmount, unit: atHomeUnit })
+    }
+  }
+  const commitNote = (): void => {
+    if (note !== (item.note ?? '')) {
+      onUpdateDetails({ note })
+    }
+  }
+  const commitOnEnter = (commit: () => void) => (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (event.key === 'Enter') {
+      event.currentTarget.blur()
+    }
+    commit()
   }
 
   return (
@@ -111,32 +147,24 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-20 text-center"
                 value={qtyAmount}
                 onChange={(event) => setQtyAmount(Number(event.target.value))}
+                onBlur={commitQty}
+                onKeyDown={commitOnEnter(commitQty)}
                 aria-label="Menge"
               />
               <select
                 className="field w-auto"
                 value={qtyUnit}
-                onChange={(event) => setQtyUnit(event.target.value as Unit)}
+                onChange={(event) => {
+                  const unit = event.target.value as Unit
+                  setQtyUnit(unit)
+                  onUpdateDetails({ qty: { amount: qtyAmount, unit } })
+                }}
                 aria-label="Menge: Einheit"
               >
                 {UNITS.map((unit) => (
                   <option key={unit} value={unit}>{unitDisplay(unit)}</option>
                 ))}
               </select>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onUpdateDetails({ qty: { amount: qtyAmount, unit: qtyUnit } })}
-              >
-                Speichern
-              </button>
-            </dd>
-          </div>
-          <div className="flex items-baseline justify-between gap-4 py-2">
-            <dt className="font-semibold">Zu kaufen</dt>
-            <dd>
-              {toBuy.amount} {unitDisplay(toBuy.unit)}
-              {toBuy.amount === 0 ? ' (genug zuhause)' : ''}
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -149,19 +177,31 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-20 text-center"
                 value={atHomeAmount}
                 onChange={(event) => setAtHomeAmount(Number(event.target.value))}
+                onBlur={commitAtHome}
+                onKeyDown={commitOnEnter(commitAtHome)}
                 aria-label="Noch zuhause: Menge"
               />
               <select
                 className="field w-auto"
                 value={atHomeUnit}
-                onChange={(event) => setAtHomeUnit(event.target.value as Unit)}
+                onChange={(event) => {
+                  const unit = event.target.value as Unit
+                  setAtHomeUnit(unit)
+                  onSetAtHome({ amount: atHomeAmount, unit })
+                }}
                 aria-label="Noch zuhause: Einheit"
               >
                 {UNITS.map((unit) => (
                   <option key={unit} value={unit}>{unitDisplay(unit)}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={handleSaveAtHome}>Speichern</button>
+            </dd>
+          </div>
+          <div className="flex items-baseline justify-between gap-4 py-2">
+            <dt className="font-semibold">Zu kaufen</dt>
+            <dd>
+              {toBuy.amount} {unitDisplay(toBuy.unit)}
+              {toBuy.amount === 0 ? ' (genug zuhause)' : ''}
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -171,16 +211,11 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="field w-full sm:w-64"
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
+                onBlur={commitNote}
+                onKeyDown={commitOnEnter(commitNote)}
                 aria-label="Notiz"
                 placeholder="Notiz"
               />
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onUpdateDetails({ note })}
-              >
-                Speichern
-              </button>
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -189,16 +224,17 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
               <select
                 className="field w-auto"
                 value={listId}
-                onChange={(event) => setListId(event.target.value)}
+                onChange={(event) => {
+                  const nextListId = event.target.value
+                  setListId(nextListId)
+                  onUpdateDetails({ listId: nextListId })
+                }}
                 aria-label="Liste"
               >
                 {lists.map((list) => (
                   <option key={list.listId} value={list.listId}>{list.name}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ listId })}>
-                Speichern
-              </button>
             </dd>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 py-2 last:pb-0">
@@ -207,21 +243,29 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
               <select
                 className="field w-auto"
                 value={categoryId}
-                onChange={(event) => setCategoryId(event.target.value)}
+                onChange={(event) => {
+                  const nextCategoryId = event.target.value
+                  setCategoryId(nextCategoryId)
+                  onUpdateDetails({ categoryId: nextCategoryId })
+                }}
                 aria-label="Kategorie"
               >
                 {CATEGORIES.map((category) => (
-                  <option key={category.id} value={category.id}>{category.name}</option>
+                  <option key={category.id} value={category.id}>{category.emoji} {category.name}</option>
                 ))}
               </select>
-              <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ categoryId })}>
-                Speichern
-              </button>
             </dd>
           </div>
         </dl>
 
-        <button type="button" className="btn btn-primary mt-6 w-full" onClick={onCheck}>Gekauft</button>
+        <div className="mt-6 flex flex-col gap-2">
+          {item.done ? (
+            <button type="button" className="btn btn-primary w-full" onClick={onUncheck}>Reaktivieren</button>
+          ) : (
+            <button type="button" className="btn btn-primary w-full" onClick={onCheck}>Gekauft</button>
+          )}
+          <button type="button" className="btn btn-secondary-danger w-full" onClick={onDelete}>Löschen</button>
+        </div>
 
         <details className="mt-4">
           <summary className="cursor-pointer font-semibold">Verlauf</summary>

@@ -8,8 +8,6 @@ import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
 import { visibleListIds, toggleListId, type ListSelection } from '../../domain/listFilter'
 import { toBuyQuantity } from '../../domain/quantity'
-import { parseHlc } from '../../domain/hlc'
-import { chatTimeAgoLabel } from '../../domain/selectors'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
 import { loadGrouping, saveGrouping } from '../../lib/settings'
@@ -60,7 +58,7 @@ function TileGroup(props: {
           ))}
         </div>
       ) : (
-        <ul className="mt-2 grid grid-cols-2 gap-3">
+        <ul className="mt-2 grid grid-cols-4 gap-2">
           {props.group.items.map((item) => (
             <ListTile
               key={item.itemId}
@@ -69,6 +67,7 @@ function TileGroup(props: {
               qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
               qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
               categoryId={item.categoryId}
+              note={item.note}
               onTapCheck={props.onTapCheck}
               onCheck={props.onCheck}
               onOpenDetail={props.onOpenDetail}
@@ -79,13 +78,6 @@ function TileGroup(props: {
       )}
     </section>
   )
-}
-
-/** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
-function checkedAgoLabel(item: ItemState): string {
-  if (item.doneHlc === null) return ''
-  const parsed = parseHlc(item.doneHlc)
-  return parsed === null ? '' : chatTimeAgoLabel(parsed.wallMs, Date.now())
 }
 
 export default function LocalListView() {
@@ -385,7 +377,7 @@ export default function LocalListView() {
         const enabledGroupingKinds = groupings.filter((grouping) => grouping.enabled).map((grouping) => grouping.kind)
         if (enabledGroupingKinds.length === 0 || visibleItems.length === 0) {
           return (
-            <ul className="grid grid-cols-2 gap-3">
+            <ul className="grid grid-cols-4 gap-2">
               {displayedItems.map((item) => (
                 <ListTile
                   key={item.itemId}
@@ -427,7 +419,7 @@ export default function LocalListView() {
             Abgehakt
             <span className="font-normal">({visibleCheckedItems.length})</span>
           </h2>
-          <ul className="mt-2 grid grid-cols-2 gap-3">
+          <ul className="mt-2 grid grid-cols-4 gap-2">
             {visibleCheckedItems.map((item) => (
               <ListTile
                 key={item.itemId}
@@ -441,7 +433,7 @@ export default function LocalListView() {
                 onOpenDetail={(itemId) => void openDetail(itemId)}
                 onOpenMenu={(itemId) => setMenuItemId(itemId)}
                 checked
-                subtitle={checkedAgoLabel(item)}
+                note={item.note}
               />
             ))}
           </ul>
@@ -476,6 +468,7 @@ export default function LocalListView() {
             note: detailItem.note,
             listId: detailItem.listId,
             categoryId: detailItem.categoryId,
+            done: detailItem.done,
           }}
           lists={listIds.map((id) => ({ listId: id, name: state.lists[id]?.name ?? id }))}
           onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}
@@ -484,6 +477,14 @@ export default function LocalListView() {
           onCheck={() => {
             // Buying the item returns to the overview; undo stays available there for recent purchases.
             void handleCheck(detailItem.itemId)
+            closeDetail()
+          }}
+          onUncheck={() => {
+            void undoCheckItem(detailItem.itemId)
+            closeDetail()
+          }}
+          onDelete={() => {
+            void deleteItem(detailItem.itemId)
             closeDetail()
           }}
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}

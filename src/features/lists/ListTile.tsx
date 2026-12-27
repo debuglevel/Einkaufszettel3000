@@ -17,20 +17,25 @@ export interface ListTileProps {
   onOpenMenu: (itemId: string) => void
   /** Checked tiles are shown in the separated "Abgehakt" section with a gray background. */
   checked?: boolean
-  /** Optional subtitle shown instead of the quantity (e.g. how long ago the item was checked). */
-  subtitle?: string
+  /** The item note, shown as a small line in the overview (user feedback). */
+  note?: string | null
 }
 
 /** One tile in the list: single tap checks the item or opens its detail view,
  *  long press (or the "⋯" button) opens the item menu (SPEC §8.4). */
 export default function ListTile(props: ListTileProps): ReactElement {
-  const { itemId, name, qtyAmount, qtyUnit, categoryId, onTapCheck, onCheck, onOpenDetail, onOpenMenu, checked = false, subtitle } = props
+  const { itemId, name, qtyAmount, qtyUnit, categoryId, onTapCheck, onCheck, onOpenDetail, onOpenMenu, checked = false, note = null } = props
   const suppressClick = useRef(false)
   const visual = categoryVisual(categoryId)
 
   const longPress = useLongPress(() => {
     suppressClick.current = true
-    onOpenMenu(itemId)
+    // A checked tile is re-activated by a long press (user feedback); an open tile opens the menu.
+    if (checked) {
+      onCheck(itemId)
+    } else {
+      onOpenMenu(itemId)
+    }
   }, 500)
 
   const handleTap = useCallback(
@@ -39,9 +44,9 @@ export default function ListTile(props: ListTileProps): ReactElement {
         suppressClick.current = false
         return
       }
-      // A checked tile is un-checked (undo) by tapping it, regardless of the tap behaviour.
+      // A checked tile opens its details on tap; the long press re-activates it.
       if (checked) {
-        onCheck(itemId)
+        onOpenDetail(itemId)
         return
       }
       if (onTapCheck) {
@@ -60,7 +65,7 @@ export default function ListTile(props: ListTileProps): ReactElement {
 
   return (
     <li
-      className={`relative aspect-square select-none overflow-hidden rounded-2xl border border-line p-3 pl-5 shadow-sm transition-transform duration-100 active:scale-[0.98] ${checked ? 'bg-ink/10' : 'bg-card'}`}
+      className={`relative aspect-square select-none overflow-hidden rounded-2xl border border-line p-2 pl-3.5 shadow-sm transition-transform duration-100 active:scale-[0.98] ${checked ? 'bg-ink/10' : 'bg-card'}`}
       role="button"
       tabIndex={0}
       onPointerDown={longPress.onPointerDown}
@@ -72,25 +77,24 @@ export default function ListTile(props: ListTileProps): ReactElement {
     >
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-1.5"
+        className="absolute inset-y-0 left-0 w-1"
         style={{ backgroundColor: visual.accent }}
       />
-      <span className="flex items-start gap-2">
+      <button
+        type="button"
+        className="absolute right-1 top-1 inline-flex size-7 items-center justify-center rounded-lg text-base text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+        aria-label={`Menü öffnen: ${name}`}
+        onClick={handleMenuButtonClick}
+      >
+        ⋯
+      </button>
+      <span className="flex h-full flex-col gap-0.5">
         <span aria-hidden="true" className="text-lg leading-none">{visual.emoji}</span>
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate font-semibold ${checked ? 'text-ink-muted line-through' : ''}`}>{name}</span>
-          <span className="block text-sm text-ink-muted">
-            {subtitle !== undefined ? subtitle : `${qtyAmount} ${unitDisplay(qtyUnit)}`}
-          </span>
-        </span>
-        <button
-          type="button"
-          className="-mr-1 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-lg text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
-          aria-label={`Menü öffnen: ${name}`}
-          onClick={handleMenuButtonClick}
-        >
-          ⋯
-        </button>
+        <span className="line-clamp-2 text-xs font-semibold leading-tight">{name}</span>
+        {note !== null && note !== '' ? (
+          <span className="truncate text-[0.6rem] italic text-ink-muted">{note}</span>
+        ) : null}
+        <span className="mt-auto text-[0.65rem] text-ink-muted">{qtyAmount} {unitDisplay(qtyUnit)}</span>
       </span>
     </li>
   )

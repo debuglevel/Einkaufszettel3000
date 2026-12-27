@@ -209,6 +209,15 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Tile and detail-view batch (user feedback)
+
+- [x] Four square tiles per row (compact tile layout with small ⋯ button, two-line name).
+- [x] „Abgehakt“ tiles: identical content to open tiles (no timestamp, no strikethrough), only a gray background; tap opens the detail view, a long press re-activates the item.
+- [x] The item note is shown in the overview tiles.
+- [x] Detail view: all „Speichern“ buttons removed — selects save on change, number and text fields commit on blur/Enter.
+- [x] „Zu kaufen“ moved below „Noch zuhause“; a „Löschen“ button deletes the item and closes the view; a checked item offers „Reaktivieren“ instead of „Gekauft“.
+- [x] The category dropdown shows the category emoji.
+
 ## Reload-safe URLs (user feedback)
 
 - [x] The URL hash encodes the active view (`#/liste`, `#/chat`, …): switching tabs updates the hash (back/forward works), a reload or a shared link reopens that view, and the join link flow (`#/join/…`) is unaffected.
