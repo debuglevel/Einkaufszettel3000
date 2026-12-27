@@ -214,7 +214,7 @@ Geräte-ID: "Smartphone" 6edf
 - [x] Items get their own symbol shown as a background watermark on the tile (extensible `ItemSymbol { kind: emoji }`, additive op field; old app versions strip it gracefully).
 - [x] The name is guessed from the typed item name (German lexicon ≈130 entries; exact → substring → fuzzy Levenshtein for typos); the user can pick manually („Symbol wählen“ in the item menu and detail view) and the choice is remembered per normalized name for future additions.
 - [x] Watermark style setting in „Einstellungen“ with live previews: gedeckt (default), monochrom, entsättigt, bunt.
-- [x] Long-press on a „abgehakt“ tile opens the item menu (which now offers „Reaktivieren“, „Symbol wählen“); menu buttons have spacing.
+- [x] Long-press on any tile (including „abgehakt“) opens the item menu; for checked items it offers „Reaktivieren“, „Symbol wählen“; menu buttons have spacing.
 - [x] Tile text is prominent and centered (name, quantity right below, then note); quantities display “empty” for Stück/Dose/Packung/Flasche/Bund (Stück stays the canonical stored value) and „Liter“ for l.
 
 ## Tile and detail-view batch (user feedback)

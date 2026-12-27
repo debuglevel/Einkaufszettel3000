@@ -38,12 +38,8 @@ export default function ListTile(props: ListTileProps): ReactElement {
 
   const longPress = useLongPress(() => {
     suppressClick.current = true
-    // A checked tile is re-activated by a long press (user feedback); an open tile opens the menu.
-    if (checked) {
-      onCheck(itemId)
-    } else {
-      onOpenMenu(itemId)
-    }
+    // Long press always opens the item menu; for checked items it contains „Reaktivieren“ (user feedback).
+    onOpenMenu(itemId)
   }, 500)
 
   const handleTap = useCallback(
