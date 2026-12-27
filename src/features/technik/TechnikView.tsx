@@ -17,6 +17,7 @@ import type { LiveSyncStatus, RelaySocketState } from '../../sync/liveSync'
 import { useLocalList } from '../lists/useLocalList'
 import { loadControlChain } from '../../sync/groupContext'
 import { getAppDatabase } from '../../data/appDatabase'
+import { removeThisDeviceAndWipe } from '../../sync/leave'
 import { shortId } from '../../ui/ids'
 
 const RELAY_STATE_LABELS: Record<RelaySocketState, string> = {
@@ -138,7 +139,23 @@ export default function TechnikView(): ReactElement {
   const [logLevelFilter, setLogLevelFilter] = useState<'all' | LogLevel>('all')
   const [logMessage, setLogMessage] = useState<string | null>(null)
   const [groupId, setGroupId] = useState<string | null>(null)
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false)
+  const [leaveBusy, setLeaveBusy] = useState(false)
+  const [leaveError, setLeaveError] = useState<string | null>(null)
   const [epoch, setEpoch] = useState<number | null>(null)
+
+  const handleLeave = useCallback(async (): Promise<void> => {
+    setLeaveBusy(true)
+    setLeaveError(null)
+    try {
+      await removeThisDeviceAndWipe()
+      // On success the page reloads with wiped data; this line is not reached.
+    } catch (cause) {
+      setLeaveError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
+      setLeaveBusy(false)
+      setConfirmLeaveOpen(false)
+    }
+  }, [])
 
   useEffect(() => subscribeSyncStatus(setStatus), [])
 
@@ -313,6 +330,24 @@ export default function TechnikView(): ReactElement {
       </div>
       {diagnosticsMessage !== null && <p className="text-sm font-semibold text-success" role="status">{diagnosticsMessage}</p>}
 
+      <section className="card p-4" data-testid="leave-section">
+        <span className="text-sm font-semibold tracking-wide text-danger">Gefahrenzone</span>
+        <p className="mt-1 text-sm text-ink-muted">
+          Dieses Gerät wird aus der Gruppe entfernt und alle Daten auf diesem Gerät werden gelöscht.
+          Andere Geräte behalten alles; ein erneuter Beitritt ist über eine neue Einladung möglich.
+        </p>
+        {leaveError !== null && <p className="mt-2 font-semibold text-danger" role="alert">{leaveError}</p>}
+        <button
+          type="button"
+          className="btn btn-secondary-danger mt-3 w-full"
+          data-testid="leave-button"
+          disabled={leaveBusy}
+          onClick={() => setConfirmLeaveOpen(true)}
+        >
+          Gerät abmelden und Daten löschen
+        </button>
+      </section>
+
       <details className="card p-4" data-testid="log-section">
         <summary className="cursor-pointer font-semibold">Log ({logEntries.length})</summary>
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -341,6 +376,33 @@ export default function TechnikView(): ReactElement {
         </ul>
         {logMessage !== null && <p className="mt-2 text-sm font-semibold text-success" role="status">{logMessage}</p>}
       </details>
+
+      {confirmLeaveOpen ? (
+        <div className="overlay items-center p-4" role="dialog" aria-label="Abmelden bestätigen">
+          <div className="card w-full max-w-sm p-4 text-center">
+            <h4 className="text-base font-bold">Endgültig abmelden?</h4>
+            <p className="mt-2 text-sm text-ink-muted">
+              Das Gerät wird aus der Gruppe entfernt und alle Daten auf diesem Gerät werden gelöscht.
+              Das kann nicht rückgängig gemacht werden.
+            </p>
+            {leaveBusy && <p className="mt-2 text-sm text-ink-muted" role="status">Abmelden wird gesendet…</p>}
+            <div className="mt-4 flex flex-col gap-2">
+              <button
+                type="button"
+                className="btn btn-secondary-danger w-full"
+                data-testid="leave-confirm"
+                disabled={leaveBusy}
+                onClick={() => void handleLeave()}
+              >
+                Endgültig abmelden
+              </button>
+              <button type="button" className="btn btn-secondary w-full" onClick={() => setConfirmLeaveOpen(false)}>
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   )
 }

@@ -209,6 +209,12 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Leave group and wipe device (user feedback)
+
+- [x] New „Gefahrenzone“ card in the Technik view: „Gerät abmelden und Daten löschen“ with a two-step confirmation. It appends the `device.remove` control entry (self-removal is allowed, SPEC §5.3), publishes it strictly — the new `publishNowStrict` throws when no relay accepted the chunks, so an offline device never wipes itself — and only then destroys all local data (IndexedDB, channel localStorage keys + theme, sessionStorage, caches) and reloads. Retrying after a failed publish works (the entry is not appended twice).
+- [x] Tests: `publishNowStrict` accept/reject, `canApply` device.remove permissions (self, own member, foreign, unknown), `wipeDeviceData` storage/database wipe.
+- [ ] Not verified on a real device: the full leave-and-wipe flow with two real devices.
+
 ## Tile polish and list sorting (user feedback)
 
 - [x] The colored accent bar on the tile’s left edge is removed.

@@ -219,6 +219,8 @@ export interface MailboxCoordinator {
   schedulePublish(): void
   /** Immediate publish of all own ops + control entries. */
   publishNow(): Promise<void>
+  /** Like publishNow, but throws when a chunk was rejected by every relay (destructive flows). */
+  publishNowStrict(): Promise<void>
 }
 
 export function createMailboxCoordinator(options: MailboxCoordinatorOptions): MailboxCoordinator {
@@ -235,7 +237,8 @@ export function createMailboxCoordinator(options: MailboxCoordinatorOptions): Ma
     return typeof value?.lastPublishAt === 'number' ? value.lastPublishAt : null
   }
 
-  async function publishChunks(chunks: MailboxBody[], chunkOps: SignedOp[][]): Promise<void> {
+  async function publishChunks(chunks: MailboxBody[], chunkOps: SignedOp[][], strict = false): Promise<void> {
+    let rejected = 0
     for (let index = 0; index < chunks.length; index += 1) {
       const ciphertext = await aesGcmEncrypt(JSON.stringify(chunks[index]), options.payloadKey)
       const event = finalizeEvent(
@@ -258,8 +261,12 @@ export function createMailboxCoordinator(options: MailboxCoordinatorOptions): Ma
         if (chunkOps[index]?.length) options.onOpsConfirmed?.(chunkOps[index])
         log(`chunk ${index} accepted by a relay`)
       } catch {
+        rejected += 1
         log(`chunk ${index} rejected by every relay`)
       }
+    }
+    if (strict && rejected > 0) {
+      throw new Error('Kein Relay hat die Daten angenommen.')
     }
     await options.database.meta.put({ key: LAST_PUBLISH_KEY, value: { lastPublishAt: Date.now() } })
   }
@@ -273,6 +280,17 @@ export function createMailboxCoordinator(options: MailboxCoordinatorOptions): Ma
     const chunks = chunkMailboxBody(control, ownOps)
     const chunkOps = chunks.map((chunk) => chunk.ops)
     await publishChunks(chunks, chunkOps)
+  }
+
+  async function publishNowStrict(): Promise<void> {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+    const [control, ownOps] = await Promise.all([options.getControlEntries(), options.getOwnOps()])
+    const chunks = chunkMailboxBody(control, ownOps)
+    const chunkOps = chunks.map((chunk) => chunk.ops)
+    await publishChunks(chunks, chunkOps, true)
   }
 
   function schedulePublish(): void {
@@ -329,5 +347,5 @@ export function createMailboxCoordinator(options: MailboxCoordinatorOptions): Ma
     starting = null
   }
 
-  return { start, stop, schedulePublish, publishNow }
+  return { start, stop, schedulePublish, publishNow, publishNowStrict }
 }
