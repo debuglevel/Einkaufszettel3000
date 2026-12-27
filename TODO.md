@@ -199,15 +199,20 @@ Harold (8ea1) (dieser Nutzer)
 - [ ] always show the device id and the device name together. like:
 Geräte-ID: "Smartphone" 6edf
 (dieses Gerät) "iPad" 5424
-- [ ] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
-- [ ] the chat bubbles are good now. but the time should be on the same line as the last line of the chat message - not on a new line.
+- [x] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
+- [x] the chat bubbles are good now. but the time should be on the same line as the last line of the chat message - not on a new line.
 - [ ] the own chat bubbles are invisible (or white on white)
-
+- [ ] the user name is not shown in the chat bubble anymore. instead, the device name is shown twice.
 
 ## Rename as pen icon with in-place editing (user feedback)
 
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
+
+## Chat bubble visibility and name display (user feedback)
+
+- [x] Own chat bubbles were white on white: `bg-primary-button` had no Tailwind token (the CSS variable existed only for `.btn-primary`); the token is now mapped in `@theme inline`, so own bubbles render solid blue with white text.
+- [x] The device name was shown twice and the person name not at all: the author name falls back to the device name when no profile is set — the top-right device name is now only rendered when it differs from the author name.
 
 ## Button set, device labels and chat time (user feedback)
 

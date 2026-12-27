@@ -70,6 +70,7 @@
   --color-primary: var(--app-primary);
   --color-primary-strong: var(--app-primary-strong);
   --color-primary-soft: var(--app-primary-soft);
+  --color-primary-button: var(--app-primary-button);
   --color-success: var(--app-success);
   --color-danger: var(--app-danger);
   --color-warn: var(--app-warn);
