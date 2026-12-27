@@ -119,6 +119,13 @@ export class LocalListStore {
     return newListId
   }
 
+  /** Renames a list by appending a list.update op (the fold merges name/emoji/color). */
+  public async renameList(listId: string, name: string): Promise<void> {
+    const trimmed = name.trim()
+    if (trimmed === '') return
+    await this.appendOp('list.update', { listId, name: trimmed })
+  }
+
   private async nextSeq(): Promise<number> {
     const ops = await this.repository.getAllOps()
     let maxSeq = 0

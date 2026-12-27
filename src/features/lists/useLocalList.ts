@@ -18,6 +18,7 @@ export interface LocalListController {
   refresh(): Promise<void>
   addItem(name: string, qty?: Quantity, listId?: string): Promise<void>
   createList(name: string, color?: string): Promise<void>
+  renameList(listId: string, name: string): Promise<void>
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
@@ -143,6 +144,14 @@ export function useLocalList(): LocalListController {
     }),
     [run],
   )
+  const renameList = useCallback(
+    async (listId: string, name: string) => {
+      const store = await (storePromise())
+      await store.renameList(listId, name)
+    },
+    [],
+  )
+
   const createList = useCallback(
     (name: string, color?: string) => run(async (store) => {
       await store.createList(name, color)
@@ -342,6 +351,7 @@ export function useLocalList(): LocalListController {
     refresh,
     addItem,
     createList,
+    renameList,
     checkItem,
     undoCheckItem,
     deleteItem,

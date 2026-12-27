@@ -18,6 +18,7 @@ import ListTile from './ListTile'
 import ItemMenu from './ItemMenu'
 import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
+import InlineEditableName from '../../ui/InlineEditableName'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 
 /** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
@@ -39,6 +40,7 @@ export default function LocalListView() {
     updateItemDetails,
     setAtHome,
     createList,
+    renameList,
     getItemHistory,
   } = useLocalList()
   const [newItemName, setNewItemName] = useState('')
@@ -46,6 +48,7 @@ export default function LocalListView() {
   const [tapBehaviour, setTapBehaviour] = useState<TapBehaviour>('check')
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
+  const [renamingListId, setRenamingListId] = useState<string | null>(null)
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
   const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
@@ -400,14 +403,39 @@ export default function LocalListView() {
             ) : (
               <div className="text-left">
                 {listIds.map((listId) => (
-                  <label key={listId} className="flex items-center gap-2 py-1.5">
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-primary"
-                      checked={visibleListIds([listId], listSelection).length > 0}
-                      onChange={() => handleListToggle(listId)}
-                    />{state.lists[listId]?.name ?? listId}
-                  </label>
+                  <div key={listId} className="flex items-center gap-1 py-1.5">
+                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-5 accent-primary"
+                        checked={visibleListIds([listId], listSelection).length > 0}
+                        onChange={() => handleListToggle(listId)}
+                      />
+                      <InlineEditableName
+                        raw={state.lists[listId]?.name ?? listId}
+                        editing={renamingListId === listId}
+                        canEdit
+                        onEdit={() => setRenamingListId(listId)}
+                        onSave={(name) => {
+                          void renameList(listId, name)
+                          setRenamingListId(null)
+                        }}
+                        onCancel={() => setRenamingListId(null)}
+                        className="min-w-0 flex-1 truncate"
+                      />
+                    </label>
+                    {renamingListId !== listId ? (
+                      <button
+                        type="button"
+                        className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-sm text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+                        aria-label="Liste umbenennen"
+                        title="Liste umbenennen"
+                        onClick={() => setRenamingListId(listId)}
+                      >
+                        ✏️
+                      </button>
+                    ) : null}
+                  </div>
                 ))}
               </div>
             )}

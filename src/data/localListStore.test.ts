@@ -38,6 +38,15 @@ describe('LocalListStore', () => {
     await database.delete()
   })
 
+  it('renames a list via list.update', async () => {
+    const { database, store } = await createStore()
+    const listId = await store.createList('Wochenende')
+    await store.renameList(listId, 'Wocheneinkauf')
+    const state = await store.loadState()
+    expect(state.lists[listId]?.name).toBe('Wocheneinkauf')
+    await database.delete()
+  })
+
   it('checks an item: tile disappears, uncheck brings it back', async () => {
     const { database, store } = await createStore()
     const itemId = await store.addItem('Milch')
