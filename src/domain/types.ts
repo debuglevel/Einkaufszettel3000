@@ -21,9 +21,39 @@ export type HlcString = string
 export const UNITS = ['Stk', 'g', 'kg', 'ml', 'l', 'Pck', 'Dose', 'Flasche', 'Bund'] as const
 export type Unit = (typeof UNITS)[number]
 
-/** Display label for a unit: „Stk“ is shown as „Stück“ (user feedback). */
+/**
+ * Units offered when editing a quantity (user feedback): the piece-like units
+ * (Stück, Dose, Packung, Flasche, Bund) are simplified to one “empty” unit.
+ * “Stk” stays the canonical stored value for compatibility with existing data.
+ */
+export const EDITABLE_UNITS: readonly Unit[] = ['Stk', 'g', 'kg', 'ml', 'l']
+
+/**
+ * Display label for a unit (user feedback): piece-like units are shown as
+ * “empty” (only the number), „l“ is written out as „Liter“.
+ */
 export function unitDisplay(unit: string): string {
-  return unit === 'Stk' ? 'Stück' : unit
+  if (unit === 'Stk' || unit === 'Pck' || unit === 'Dose' || unit === 'Flasche' || unit === 'Bund') {
+    return ''
+  }
+  return unit === 'l' ? 'Liter' : unit
+}
+
+/** Label used in unit pickers: “Stück” is named there so the empty display stays understandable. */
+export function unitSelectLabel(unit: string): string {
+  return unit === 'Stk' ? 'Stück' : unitDisplay(unit)
+}
+
+/** Formats an amount with its unit, without a trailing space for “empty” units. */
+export function formatQuantity(amount: number, unit: string): string {
+  const display = unitDisplay(unit)
+  return display === '' ? String(amount) : `${amount} ${display}`
+}
+
+/** An item symbol; “kind” keeps the payload open for other sources later (user feedback). */
+export interface ItemSymbol {
+  kind: 'emoji'
+  emoji: string
 }
 
 export interface Quantity {
@@ -78,6 +108,7 @@ export interface ItemCreatePayload {
   categoryId: string
   productRef?: string
   source?: ImportSource
+  symbol?: ItemSymbol
 }
 
 export interface ItemUpdateFields {
@@ -88,6 +119,8 @@ export interface ItemUpdateFields {
   note?: string
   categoryId?: string
   productRef?: string
+  /** Change or clear (null) the item symbol. */
+  symbol?: ItemSymbol | null
 }
 
 export interface ItemUpdatePayload {

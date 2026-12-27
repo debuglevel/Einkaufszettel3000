@@ -209,6 +209,14 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Item symbols, menu and unit simplification (user feedback)
+
+- [x] Items get their own symbol shown as a background watermark on the tile (extensible `ItemSymbol { kind: emoji }`, additive op field; old app versions strip it gracefully).
+- [x] The name is guessed from the typed item name (German lexicon ≈130 entries; exact → substring → fuzzy Levenshtein for typos); the user can pick manually („Symbol wählen“ in the item menu and detail view) and the choice is remembered per normalized name for future additions.
+- [x] Watermark style setting in „Einstellungen“ with live previews: gedeckt (default), monochrom, entsättigt, bunt.
+- [x] Long-press on a „abgehakt“ tile opens the item menu (which now offers „Reaktivieren“, „Symbol wählen“); menu buttons have spacing.
+- [x] Tile text is prominent and centered (name, quantity right below, then note); quantities display “empty” for Stück/Dose/Packung/Flasche/Bund (Stück stays the canonical stored value) and „Liter“ for l.
+
 ## Tile and detail-view batch (user feedback)
 
 - [x] Four square tiles per row (compact tile layout with small ⋯ button, two-line name).

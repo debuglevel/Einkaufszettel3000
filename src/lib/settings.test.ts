@@ -1,10 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import {
   DEFAULT_GROUPING,
+  emojiWatermarkStyleKey,
   groupingKey,
   loadGrouping,
+  loadEmojiWatermarkStyle,
   loadTapBehaviour,
   saveGrouping,
+  saveEmojiWatermarkStyle,
   saveTapBehaviour,
   tapBehaviourKey,
 } from './settings'
@@ -61,5 +64,21 @@ describe('grouping settings', () => {
       { kind: 'list', enabled: false },
     ])
     localStorage.removeItem(groupingKey())
+  })
+})
+
+describe('emoji watermark style', () => {
+  it('defaults to muted', () => {
+    expect(loadEmojiWatermarkStyle()).toBe('muted')
+  })
+
+  it('saves and loads the style, ignoring invalid values', () => {
+    saveEmojiWatermarkStyle('monochrome')
+    expect(loadEmojiWatermarkStyle()).toBe('monochrome')
+    localStorage.removeItem(emojiWatermarkStyleKey())
+    expect(loadEmojiWatermarkStyle()).toBe('muted')
+    localStorage.setItem(emojiWatermarkStyleKey(), 'bogus')
+    expect(loadEmojiWatermarkStyle()).toBe('muted')
+    localStorage.removeItem(emojiWatermarkStyleKey())
   })
 })

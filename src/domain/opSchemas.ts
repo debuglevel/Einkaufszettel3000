@@ -14,6 +14,11 @@ const quantitySchema = z.object({
   unit: unitSchema,
 })
 
+const itemSymbolSchema = z.object({
+  kind: z.literal('emoji'),
+  emoji: z.string().min(1).max(32),
+})
+
 const geoPositionSchema = z.object({
   lat: z.number().finite().min(-90).max(90),
   lon: z.number().finite().min(-180).max(180),
@@ -56,6 +61,7 @@ const itemCreatePayloadSchema = z.object({
   categoryId: identifier,
   productRef: identifier.optional(),
   source: importSourceSchema.optional(),
+  symbol: itemSymbolSchema.optional(),
 })
 
 const itemUpdatePayloadSchema = z.object({
@@ -69,6 +75,7 @@ const itemUpdatePayloadSchema = z.object({
       note: z.string().optional(),
       categoryId: identifier.optional(),
       productRef: identifier.optional(),
+      symbol: itemSymbolSchema.nullable().optional(),
     })
     .refine((fields) => Object.keys(fields).length > 0, 'fields must not be empty'),
 })

@@ -10,8 +10,8 @@ import { visibleListIds, toggleListId, type ListSelection } from '../../domain/l
 import { toBuyQuantity } from '../../domain/quantity'
 import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
-import { loadGrouping, saveGrouping } from '../../lib/settings'
-import type { GroupingSetting } from '../../lib/settings'
+import { loadEmojiWatermarkStyle, loadGrouping, saveGrouping } from '../../lib/settings'
+import type { EmojiWatermarkStyle, GroupingSetting } from '../../lib/settings'
 import { groupItems } from '../../domain/grouping'
 import type { ItemGroupNode } from '../../domain/grouping'
 import GroupingView from '../grouping/GroupingView'
@@ -24,12 +24,16 @@ import ItemMenu from './ItemMenu'
 import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
 import InlineEditableName from '../../ui/InlineEditableName'
+import EmojiPickerView from './EmojiPickerView'
+import { guessItemEmoji } from '../../domain/itemEmoji'
+import { recallEmoji, rememberEmoji } from '../../lib/emojiMemory'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 
 /** A grouping node rendered as heading plus either nested groups or a tile grid. */
 function TileGroup(props: {
   group: ItemGroupNode
   depth: number
+  watermarkStyle: EmojiWatermarkStyle
   onTapCheck: boolean
   onCheck: (itemId: string) => void
   onOpenDetail: (itemId: string) => void
@@ -50,6 +54,7 @@ function TileGroup(props: {
               key={subgroup.label}
               group={subgroup}
               depth={props.depth + 1}
+              watermarkStyle={props.watermarkStyle}
               onTapCheck={props.onTapCheck}
               onCheck={props.onCheck}
               onOpenDetail={props.onOpenDetail}
@@ -68,6 +73,8 @@ function TileGroup(props: {
               qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
               categoryId={item.categoryId}
               note={item.note}
+              symbol={item.symbol}
+              watermarkStyle={props.watermarkStyle}
               onTapCheck={props.onTapCheck}
               onCheck={props.onCheck}
               onOpenDetail={props.onOpenDetail}
@@ -100,9 +107,11 @@ export default function LocalListView() {
   const [undoItemId, setUndoItemId] = useState<string | null>(null)
   const [tapBehaviour, setTapBehaviour] = useState<TapBehaviour>('check')
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
+  const [emojiPickerItemId, setEmojiPickerItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [renamingListId, setRenamingListId] = useState<string | null>(null)
   const [groupings, setGroupings] = useState<GroupingSetting[]>(() => loadGrouping())
+  const [watermarkStyle, setWatermarkStyle] = useState<EmojiWatermarkStyle>(() => loadEmojiWatermarkStyle())
   const [groupingOpen, setGroupingOpen] = useState(false)
 
   const updateGroupings = (next: GroupingSetting[]): void => {
@@ -135,13 +144,17 @@ export default function LocalListView() {
 
   useEffect(() => {
     const handleSettingsChange = (event: Event) => {
-      const detail = (event as CustomEvent).detail as { behaviour?: unknown } | null
+      const detail = (event as CustomEvent).detail as { behaviour?: unknown; watermarkStyle?: unknown } | null
       if (detail !== null && (detail.behaviour === 'check' || detail.behaviour === 'details')) {
         setTapBehaviour(detail.behaviour)
+      }
+      if (detail !== null && typeof detail.watermarkStyle === 'string') {
+        setWatermarkStyle(detail.watermarkStyle as EmojiWatermarkStyle)
       }
     }
     window.addEventListener('settings-changed', handleSettingsChange)
     setTapBehaviour(loadTapBehaviour())
+    setWatermarkStyle(loadEmojiWatermarkStyle())
     return () => window.removeEventListener('settings-changed', handleSettingsChange)
   }, [])
 
@@ -163,7 +176,10 @@ export default function LocalListView() {
     }
     const parsed = parseItemInput(name)
     setNewItemName('')
-    await addItem(parsed.name, parsed.qty ?? undefined, targetListId)
+    // Symbol: the remembered choice wins, otherwise the lexicon guess (user feedback).
+    const recalled = recallEmoji(parsed.name)
+    const symbol = recalled !== null ? { kind: 'emoji' as const, emoji: recalled } : guessItemEmoji(parsed.name)
+    await addItem(parsed.name, parsed.qty ?? undefined, targetListId, symbol)
   }, [newItemName, addItem, targetListId])
 
   const handleCheck = useCallback(
@@ -200,12 +216,17 @@ export default function LocalListView() {
         void openDetail(menuItemId)
       } else if (action === 'abcheck' && menuItemId !== null) {
         void handleCheck(menuItemId)
+      } else if (action === 'reactivate' && menuItemId !== null) {
+        void undoCheckItem(menuItemId)
+      } else if (action === 'symbol' && menuItemId !== null) {
+        setEmojiPickerItemId(menuItemId)
+        return
       } else if (action === 'delete' && menuItemId !== null) {
         void deleteItem(menuItemId)
       }
       setMenuItemId(null)
     },
-    [menuItemId, openDetail, handleCheck, deleteItem],
+    [menuItemId, openDetail, handleCheck, undoCheckItem, deleteItem],
   )
 
   const handleListToggle = useCallback(
@@ -386,6 +407,9 @@ export default function LocalListView() {
                   qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
                   qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
                   categoryId={item.categoryId}
+                  note={item.note}
+                  symbol={item.symbol}
+                  watermarkStyle={watermarkStyle}
                   onTapCheck={tapBehaviour === 'check'}
                   onCheck={(itemId) => void handleCheck(itemId)}
                   onOpenDetail={(itemId) => void openDetail(itemId)}
@@ -402,6 +426,7 @@ export default function LocalListView() {
                 key={group.label}
                 group={group}
                 depth={0}
+                watermarkStyle={watermarkStyle}
                 onTapCheck={tapBehaviour === 'check'}
                 onCheck={(itemId) => void handleCheck(itemId)}
                 onOpenDetail={(itemId) => void openDetail(itemId)}
@@ -428,12 +453,14 @@ export default function LocalListView() {
                 qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
                 qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
                 categoryId={item.categoryId}
+                note={item.note}
+                symbol={item.symbol}
+                watermarkStyle={watermarkStyle}
                 onTapCheck={false}
                 onCheck={(itemId) => void undoCheckItem(itemId)}
                 onOpenDetail={(itemId) => void openDetail(itemId)}
                 onOpenMenu={(itemId) => setMenuItemId(itemId)}
                 checked
-                note={item.note}
               />
             ))}
           </ul>
@@ -453,8 +480,24 @@ export default function LocalListView() {
       {menuItem !== undefined ? (
         <ItemMenu
           itemName={menuItem.name}
+          checked={menuItem.done}
           onSelect={handleMenuSelect}
           onClose={() => setMenuItemId(null)}
+        />
+      ) : null}
+
+      {emojiPickerItemId !== null && state.items[emojiPickerItemId] !== undefined ? (
+        <EmojiPickerView
+          current={state.items[emojiPickerItemId]?.symbol?.emoji ?? null}
+          onPick={(emoji) => {
+            const item = state.items[emojiPickerItemId]
+            if (item !== undefined) {
+              void updateItemDetails(emojiPickerItemId, { symbol: { kind: 'emoji', emoji } })
+              rememberEmoji(item.name, emoji)
+            }
+            setEmojiPickerItemId(null)
+          }}
+          onClose={() => setEmojiPickerItemId(null)}
         />
       ) : null}
       {detailItem !== undefined ? (
@@ -469,6 +512,7 @@ export default function LocalListView() {
             listId: detailItem.listId,
             categoryId: detailItem.categoryId,
             done: detailItem.done,
+            symbol: detailItem.symbol,
           }}
           lists={listIds.map((id) => ({ listId: id, name: state.lists[id]?.name ?? id }))}
           onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}

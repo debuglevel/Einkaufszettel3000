@@ -228,6 +228,37 @@ describe('foldOps: rejection and quarantine', () => {
   })
 })
 
+describe('foldOps: item symbol', () => {
+  it('sets the symbol on create, changes and clears it on update', () => {
+    const device = createTestDevice()
+    const bodies: OpBody[] = [
+      {
+        groupId: TEST_GROUP_ID,
+        seq: 1,
+        hlc: formatHlc(TEST_WALL_MS, 0, device.devicePub),
+        type: 'item.create',
+        payload: { itemId: 'item-1', listId: 'list-1', name: 'Milch', qty: { amount: 1, unit: 'Stk' }, categoryId: 'milch-kaez', symbol: { kind: 'emoji', emoji: '\u{1F95B}' } },
+      },
+      {
+        groupId: TEST_GROUP_ID,
+        seq: 2,
+        hlc: formatHlc(TEST_WALL_MS, 1, device.devicePub),
+        type: 'item.update',
+        payload: { itemId: 'item-1', fields: { symbol: { kind: 'emoji', emoji: '\u{1F968}' } } },
+      },
+    ]
+    const state = foldOps(bodies.map((body) => signTestOp(body, device)), TEST_GROUP_ID, TEST_NOW_MS).state
+    expect(state.items['item-1']?.symbol).toEqual({ kind: 'emoji', emoji: '\u{1F968}' })
+
+    const clear = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 3, hlc: formatHlc(TEST_WALL_MS, 2, device.devicePub), type: 'item.update', payload: { itemId: 'item-1', fields: { symbol: null } } },
+      device,
+    )
+    const cleared = foldOps([signTestOp(bodies[0]!, device), clear], TEST_GROUP_ID, TEST_NOW_MS).state
+    expect(cleared.items['item-1']?.symbol).toBeNull()
+  })
+})
+
 describe('foldOps: list.update renames a list', () => {
   it('changes the name and keeps emoji, color and deletion state', () => {
     const device = createTestDevice()

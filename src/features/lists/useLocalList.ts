@@ -6,7 +6,7 @@ import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
 import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
 import type { GroupState } from '../../domain/fold'
-import type { Quantity, SignedOp } from '../../domain/types'
+import type { ItemSymbol, Quantity, SignedOp } from '../../domain/types'
 import type { ChainDef } from '../../domain/store'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
 import { itemHistory } from '../../domain/itemHistory'
@@ -16,7 +16,7 @@ export interface LocalListController {
   error: string | null
   loading: boolean
   refresh(): Promise<void>
-  addItem(name: string, qty?: Quantity, listId?: string): Promise<void>
+  addItem(name: string, qty?: Quantity, listId?: string, symbol?: ItemSymbol | null): Promise<void>
   createList(name: string, color?: string): Promise<void>
   renameList(listId: string, name: string): Promise<void>
   deleteList(listId: string): Promise<void>
@@ -25,7 +25,7 @@ export interface LocalListController {
   deleteItem(itemId: string): Promise<void>
   updateItemDetails(
     itemId: string,
-    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string; symbol?: ItemSymbol | null },
   ): Promise<void>
   renameDevice(name: string): Promise<void>
   setProfileName(memberId: string, name: string): Promise<void>
@@ -140,8 +140,8 @@ export function useLocalList(): LocalListController {
   )
 
   const addItem = useCallback(
-    (name: string, qty?: Quantity, listId?: string) => run(async (store) => {
-      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId)
+    (name: string, qty?: Quantity, listId?: string, symbol?: ItemSymbol | null) => run(async (store) => {
+      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId, symbol)
     }),
     [run],
   )

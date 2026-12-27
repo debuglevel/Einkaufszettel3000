@@ -167,3 +167,40 @@ export function saveGrouping(groupings: readonly GroupingSetting[]): void {
     // ignore storage errors
   }
 }
+
+/** Tile watermark style for item symbols (user feedback). */
+export type EmojiWatermarkStyle = 'muted' | 'monochrome' | 'desaturated' | 'color'
+
+/** Watermark style key (local only). */
+export function emojiWatermarkStyleKey(): string {
+  const channel = import.meta.env.VITE_CHANNEL ?? 'live'
+  return `einkaufszettel3000.${channel}.emojiWatermarkStyle`
+}
+
+const watermarkStyleSchema = z.enum(['muted', 'monochrome', 'desaturated', 'color'])
+
+/** Load the watermark style; defaults to „muted“. */
+export function loadEmojiWatermarkStyle(): EmojiWatermarkStyle {
+  try {
+    const stored = localStorage.getItem(emojiWatermarkStyleKey())
+    if (stored !== null) {
+      const parsed = watermarkStyleSchema.safeParse(stored)
+      if (parsed.success) {
+        return parsed.data
+      }
+    }
+  } catch {
+    // localStorage may be unavailable
+  }
+  return 'muted'
+}
+
+/** Save the watermark style and notify listeners. */
+export function saveEmojiWatermarkStyle(style: EmojiWatermarkStyle): void {
+  try {
+    localStorage.setItem(emojiWatermarkStyleKey(), style)
+    window.dispatchEvent(new CustomEvent('settings-changed', { detail: { watermarkStyle: style } }))
+  } catch {
+    // ignore storage errors
+  }
+}
