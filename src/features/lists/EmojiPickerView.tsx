@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import type { ReactElement } from 'react'
+import { extractEmoji } from '../../domain/itemEmoji'
 
 export interface EmojiPickerViewProps {
   /** The currently set emoji (highlighted in the grid), or null. */
@@ -25,6 +27,17 @@ const EMOJI_CHOICES: readonly string[] = [
 
 /** Emoji picker overlay for the item symbol (user feedback). */
 export default function EmojiPickerView(props: EmojiPickerViewProps): ReactElement {
+  const [draft, setDraft] = useState('')
+
+  /** Accepts the first emoji found in the free-text field (OS palette route). */
+  const acceptDraft = (): void => {
+    const emoji = extractEmoji(draft)
+    if (emoji !== null) {
+      props.onPick(emoji)
+      setDraft('')
+    }
+  }
+
   return (
     <div className="overlay items-end sm:items-center p-4" role="dialog" aria-label="Symbol wählen">
       <div className="mx-auto mb-auto mt-auto w-full max-w-md rounded-3xl bg-card p-4 shadow-xl">
@@ -37,7 +50,31 @@ export default function EmojiPickerView(props: EmojiPickerViewProps): ReactEleme
             aria-label="Symbolauswahl schließen"
           >✕</button>
         </header>
-        <ul className="grid max-h-80 grid-cols-8 gap-1 overflow-y-auto">
+        <div>
+          <input
+            className="field w-full"
+            value={draft}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              const emoji = extractEmoji(event.target.value)
+              if (emoji !== null) {
+                props.onPick(emoji)
+                setDraft('')
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                acceptDraft()
+              }
+            }}
+            placeholder="Eigenes Symbol tippen oder einfügen"
+            aria-label="Eigenes Symbol tippen oder einfügen"
+          />
+          <p className="mt-1 text-xs text-ink-muted">
+            Handy: Emoji-Tastatur · Windows: Win + . · Mac: Ctrl+Cmd+Leertaste
+          </p>
+        </div>
+        <ul className="mt-2 grid max-h-80 grid-cols-8 gap-1 overflow-y-auto">
           {EMOJI_CHOICES.map((emoji, index) => (
             <li key={`${emoji}-${index}`}>
               <button

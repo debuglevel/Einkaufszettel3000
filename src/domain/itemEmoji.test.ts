@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { guessItemEmoji } from './itemEmoji'
+import { extractEmoji, guessItemEmoji } from './itemEmoji'
 
 describe('guessItemEmoji', () => {
   it('maps common grocery names to emojis', () => {
@@ -30,5 +30,30 @@ describe('guessItemEmoji', () => {
   it('returns null when nothing fits', () => {
     expect(guessItemEmoji('Xylophon')).toBeNull()
     expect(guessItemEmoji('')).toBeNull()
+  })
+})
+
+describe('extractEmoji', () => {
+  it('extracts a plain emoji from text', () => {
+    expect(extractEmoji('Milch \u{1F95B} kalt')).toBe('\u{1F95B}')
+    expect(extractEmoji('\u{1F44D}')).toBe('\u{1F44D}')
+  })
+
+  it('extracts flags, keycaps, skin tones and ZWJ sequences', () => {
+    expect(extractEmoji('Reise nach \u{1F1E9}\u{1F1EA}!')).toBe('\u{1F1E9}\u{1F1EA}')
+    expect(extractEmoji('Drücke 1\uFE0F\u20E3')).toBe('1\uFE0F\u20E3')
+    expect(extractEmoji('Daumen \u{1F44D}\u{1F3FD} hoch')).toBe('\u{1F44D}\u{1F3FD}')
+    expect(extractEmoji('\u{1F468}\u200D\u{1F469}\u200D\u{1F467} Familie')).toBe('\u{1F468}\u200D\u{1F469}\u200D\u{1F467}')
+    expect(extractEmoji('Flug \u2708\uFE0F heute')).toBe('\u2708\uFE0F')
+  })
+
+  it('returns null without an emoji', () => {
+    expect(extractEmoji('nur Text')).toBeNull()
+    expect(extractEmoji('')).toBeNull()
+    expect(extractEmoji('2 kg')).toBeNull()
+  })
+
+  it('returns the first emoji when several are present', () => {
+    expect(extractEmoji('\u{1F95B} und \u{1F9C8}')).toBe('\u{1F95B}')
   })
 })

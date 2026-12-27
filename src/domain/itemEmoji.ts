@@ -206,3 +206,24 @@ export function guessItemEmoji(name: string): ItemSymbol | null {
   const match = bestMatch(matches)
   return match === null ? null : { kind: 'emoji', emoji: match.emoji }
 }
+/**
+ * Full emoji sequence: flag pairs (regional indicators), keycaps, and
+ * pictographs with optional variation selector, skin tone and ZWJ chains.
+ */
+const SKIN_TONE = '(?:\\uFE0F|\\u{1F3FB}|\\u{1F3FC}|\\u{1F3FD}|\\u{1F3FE}|\\u{1F3FF})'
+const EMOJI_SEQUENCE = new RegExp(
+  `\\p{Regional_Indicator}\\p{Regional_Indicator}` +
+  `|[0-9#*]\\uFE0F?\\u20E3` +
+  `|\\p{Extended_Pictographic}(?:${SKIN_TONE})?(?:\\u200D\\p{Extended_Pictographic}(?:${SKIN_TONE})?)*`,
+  'u',
+)
+
+/**
+ * Extracts the first complete emoji sequence from arbitrary text (user feedback:
+ * the OS palette is reached through a text field — keyboard, Win + ., Ctrl+Cmd+Space).
+ * Returns null when the text contains no emoji.
+ */
+export function extractEmoji(text: string): string | null {
+  const match = EMOJI_SEQUENCE.exec(text)
+  return match === null ? null : match[0]
+}

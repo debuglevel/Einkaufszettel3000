@@ -209,6 +209,10 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## OS emoji palette in the picker (user feedback)
+
+- [x] The emoji picker has a free-text input: the OS palette is reachable through it (mobile keyboard emoji page, Windows Win + ., macOS Ctrl+Cmd+Space) since no Web API can open those pickers; the first full emoji sequence is extracted automatically (Unicode property escapes incl. flags, keycaps, skin tones, ZWJ sequences) and accepted immediately. The curated grid stays as fast picks.
+
 ## Item symbols, menu and unit simplification (user feedback)
 
 - [x] Items get their own symbol shown as a background watermark on the tile (extensible `ItemSymbol { kind: emoji }`, additive op field; old app versions strip it gracefully).
