@@ -7,7 +7,7 @@
 import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
 import { getAppDatabase } from '../data/appDatabase'
 import { appendControlPayload, loadControlChain } from './groupContext'
-import { publishMailboxNow } from './syncController'
+import { publishMailboxNow, stopSync } from './syncController'
 
 /** The app prefix of this channel in localStorage (same format as lib/settings). */
 function storagePrefixes(): string[] {
@@ -77,6 +77,9 @@ export async function removeThisDeviceAndWipe(): Promise<void> {
     )
   }
   await publishMailboxNow()
+  // Stop the transports and watchers first: a still-open mailbox subscription
+  // would otherwise let peers republish their chain into the wiped database.
+  await stopSync()
   await wipeDeviceData()
   try {
     window.history.replaceState(null, '', window.location.pathname + window.location.search)

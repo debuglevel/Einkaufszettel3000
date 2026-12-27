@@ -48,6 +48,10 @@ let sync: LiveSync | null = null
 let mailbox: MailboxCoordinator | null = null
 let starting: Promise<void> | null = null
 let currentGroupId: string | null = null
+interface LiveQuerySubscription { unsubscribe(): void }
+let opsSubscription: LiveQuerySubscription | null = null
+let controlSubscription: LiveQuerySubscription | null = null
+let metaSubscription: LiveQuerySubscription | null = null
 let controlState: ControlState = emptyControlState()
 let controlHead: string | null = null
 let status: LiveSyncStatus = { peers: 0, lastSyncAt: null, error: null, path: null, relayStates: [], peerDevices: [] }
@@ -206,7 +210,12 @@ async function create(): Promise<void> {
   const database = getAppDatabase()
   const repository = createOpsRepository(database)
   const device = await loadOrCreateDeviceIdentity(database)
-  const context = await loadGroupContext(database)
+  const context = await loadGroupContext(database).catch((cause: unknown) => {
+    // The control chain can exist a moment before its epoch key is stored
+    // (first genesis): treat as “not ready yet”; the meta watch restarts sync.
+    mailboxLog.debug(`group context not ready: ${String(cause)}`)
+    return null
+  })
   if (context === null) {
     // No group yet: live sync starts as soon as one appears (see liveQuery).
     sync = null
@@ -288,7 +297,7 @@ export function startSync(): Promise<void> {
   if (starting !== null) return starting
   starting = create()
   const database = getAppDatabase()
-  liveQuery(() => database.ops.toArray()).subscribe((ops) => {
+  opsSubscription = liveQuery(() => database.ops.toArray()).subscribe((ops) => {
     if (currentGroupId === null) return
     const groupOps = ops.filter((op) => opGroupId(op) === currentGroupId)
     activityLogger.observeOps(groupOps.flatMap((op) => {
@@ -303,18 +312,21 @@ export function startSync(): Promise<void> {
   })
   // When a group appears (first genesis) or control entries arrive, restart so
   // the transport and the authorisation state follow the control chain.
-  liveQuery(() => database.control.toArray()).subscribe((entries) => {
+  controlSubscription = liveQuery(() => database.control.toArray()).subscribe((entries) => {
     void (async () => {
       activityLogger.observeControlEntries(entries.flatMap((entry) => {
         const body = parseControlBody(entry.content)
         return body === null ? [] : [{ id: entry.id, pubkey: entry.pubkey, body }]
       }))
-      const context = await loadGroupContext(getAppDatabase()).catch(() => null)
       await loadControlState()
-      if (context === null) return
       mailbox?.schedulePublish()
-      if (sync === null) await restartSync()
+      await maybeRestartSync()
     })()
+  })
+  // The epoch key is written to meta right after a genesis; without watching
+  // meta, sync would never start for a freshly created group.
+  metaSubscription = liveQuery(() => database.meta.toArray()).subscribe(() => {
+    void maybeRestartSync()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -336,6 +348,39 @@ export async function publishMailboxNow(): Promise<void> {
     throw new Error('Die Synchronisierung ist nicht aktiv.')
   }
   await mailbox.publishNowStrict()
+}
+
+/** Serializes restarts: concurrent create() calls would interleave transports. */
+let restartChain: Promise<void> = Promise.resolve()
+
+function queueRestart(): Promise<void> {
+  const next = restartChain.then(() => restartSync())
+  restartChain = next.catch(() => {})
+  return next
+}
+
+/** Restarts sync when a group context exists but is not being synced yet. */
+async function maybeRestartSync(): Promise<void> {
+  const context = await loadGroupContext(getAppDatabase()).catch(() => null)
+  if (context === null) return
+  if (sync !== null && currentGroupId === context.groupId) return
+  await queueRestart()
+}
+
+/** Stops everything (transports and watches) — used before a device wipe. */
+export async function stopSync(): Promise<void> {
+  await starting?.catch(() => {})
+  opsSubscription?.unsubscribe()
+  opsSubscription = null
+  controlSubscription?.unsubscribe()
+  controlSubscription = null
+  metaSubscription?.unsubscribe()
+  metaSubscription = null
+  await sync?.stop()
+  sync = null
+  await mailbox?.stop()
+  mailbox = null
+  currentGroupId = null
 }
 
 export async function restartSync(): Promise<void> {

@@ -54,8 +54,9 @@ test('two joined contexts show peers and a real last sync time', async ({ browse
   await expect(pageB.getByTestId('peer-list')).toContainText(keyA ?? '')
 
   // The initial history exchange is a real data exchange, so a time appears.
-  await expect(pageA.getByTestId('last-sync')).not.toHaveText('nie')
-  await expect(pageB.getByTestId('last-sync')).not.toHaveText('nie')
+  // The exchange can take a while on a loaded machine; give it a generous window.
+  await expect(pageA.getByTestId('last-sync')).not.toHaveText('nie', { timeout: 60_000 })
+  await expect(pageB.getByTestId('last-sync')).not.toHaveText('nie', { timeout: 60_000 })
   await pageA.waitForTimeout(2000)
   const beforeA = await pageA.getByTestId('last-sync').textContent()
   const beforeB = await pageB.getByTestId('last-sync').textContent()

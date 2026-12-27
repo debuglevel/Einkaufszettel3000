@@ -209,6 +209,11 @@ Geräte-ID: "Smartphone" 6edf
 - [x] „Umbenennen“ is a pen icon button, shown before the role badge.
 - [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
 
+## Wipe-then-create fix (user feedback)
+
+- [x] After a device wipe, peers could republish their control chain into the emptied database before the reload; the device then had a chain without its own epoch key and „Gruppe erstellen“ failed with „Für diese Gruppe fehlt der Gruppenschlüssel“. Fixes: the leave flow stops sync (transports + watchers) before wiping; `ensureGroupContext` checks join-pending first and discards a stale foreign chain (device not part of it) instead of failing; `create()` treats a not-yet-complete context as “not ready”; a meta watcher restarts sync when the epoch key lands; restarts are serialized (concurrent creates interleaved transports).
+- [x] The technik e2e last-sync assertion got a 60 s window (the old 30 s timed out on a loaded machine).
+
 ## First-start onboarding (user feedback)
 
 - [x] On the first start (no group) the app asks: „Alleine verwenden“ (create a new social group, group name editable) or „Gruppe beitreten“. Joining offers the QR-code camera scan (platform BarcodeDetector, graceful hint + link entry where unsupported) and the manual link field; both route into the existing join flow. The automatic silent genesis is suppressed while the choice is open (join-pending marker) and sync starts as soon as a group appears.

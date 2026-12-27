@@ -92,9 +92,23 @@ export async function ensureGroupContext(
   now: () => number = Date.now,
   groupName: string = 'Einkaufsgruppe',
 ): Promise<GroupContextInfo | null> {
-  const existing = await loadGroupContext(database)
-  if (existing !== null) return existing
   if (await isJoinPending(database)) return null
+  let existing: GroupContextInfo | null = null
+  try {
+    existing = await loadGroupContext(database)
+  } catch {
+    // A chain without its epoch key is unusable. When this device is not part
+    // of that chain it is a stale leftover (e.g. peers republished their chain
+    // into the wiped database before the reload) and is discarded (user feedback).
+    const chain = await loadControlChain(database)
+    if (chain.groupId !== null && chain.state.devices[device.devicePub] === undefined) {
+      await deleteOpsForOtherGroups(database, null)
+      await createControlRepository(database).clearControlEntries()
+    } else {
+      throw new Error('Für diese Gruppe fehlt der Gruppenschlüssel.')
+    }
+  }
+  if (existing !== null) return existing
 
   const body: ControlBody = {
     groupId: '',

@@ -4,10 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { createAppDatabase } from '../data/db'
 import { loadOrCreateDeviceIdentity } from '../crypto/deviceIdentity'
 import { createSignedOp } from '../domain/ops'
+import { createSignedControlEntry } from '../domain/controlEvents'
+import { createControlRepository } from '../data/controlRepository'
+import type { ControlBody } from '../domain/control'
 import { formatHlc } from '../domain/hlc'
 import { createOpsRepository } from '../data/opsRepository'
 import {
   deleteOpsForOtherGroups,
+  setJoinPending,
   ensureGroupContext,
   getOpsByGroup,
   hasLegacyOps,
@@ -16,6 +20,61 @@ import {
 } from './groupContext'
 
 const TEST_NOW = 1_700_000_000_000
+
+describe('ensureGroupContext: stale foreign chain (post-wipe leftovers)', () => {
+  it('discards a foreign chain without an epoch key and creates its own group', async () => {
+    // Simulate the post-wipe state: a peer republished its control chain into
+    // the emptied database; this device has neither membership nor epoch key.
+    const database = createAppDatabase('group-context-stale-test')
+    const device = await loadOrCreateDeviceIdentity(database)
+    const foreignDatabase = createAppDatabase('group-context-stale-foreign')
+    const foreignDevice = await loadOrCreateDeviceIdentity(foreignDatabase)
+    const genesisBody: ControlBody = {
+      groupId: '',
+      prevId: null,
+      epoch: 0,
+      type: 'genesis',
+      payload: { type: 'genesis', ownerMemberId: crypto.randomUUID(), ownerDevicePub: foreignDevice.devicePub, groupName: 'Fremd' },
+    }
+    await createControlRepository(database).putControlEntry(
+      createSignedControlEntry(genesisBody, foreignDevice.secretKey, Math.floor(TEST_NOW / 1000)),
+    )
+    await foreignDatabase.delete()
+
+    const context = await ensureGroupContext(database, device, () => TEST_NOW, 'Neu')
+    expect(context).not.toBeNull()
+    const chain = await loadControlChain(database)
+    expect(chain.state.groupName).toBe('Neu')
+    expect(chain.state.devices[device.devicePub]).toBeDefined()
+    await database.delete()
+  })
+
+  it('does not touch a foreign chain while a join flow is pending', async () => {
+    const database = createAppDatabase('group-context-stale-pending')
+    const device = await loadOrCreateDeviceIdentity(database)
+    const foreignDatabase = createAppDatabase('group-context-stale-pending-foreign')
+    const foreignDevice = await loadOrCreateDeviceIdentity(foreignDatabase)
+    const genesisBody: ControlBody = {
+      groupId: '',
+      prevId: null,
+      epoch: 0,
+      type: 'genesis',
+      payload: { type: 'genesis', ownerMemberId: crypto.randomUUID(), ownerDevicePub: foreignDevice.devicePub, groupName: 'Fremd' },
+    }
+    await createControlRepository(database).putControlEntry(
+      createSignedControlEntry(genesisBody, foreignDevice.secretKey, Math.floor(TEST_NOW / 1000)),
+    )
+    await foreignDatabase.delete()
+
+    await setJoinPending(database, true)
+    const context = await ensureGroupContext(database, device, () => TEST_NOW, 'Neu')
+    expect(context).toBeNull()
+    const chain = await loadControlChain(database)
+    expect(chain.state.groupName).toBe('Fremd')
+    await setJoinPending(database, false)
+    await database.delete()
+  })
+})
 
 describe('group context (TODO Task 2)', () => {
   it('bootstraps one group context: genesis id, epoch key, derivations', async () => {
