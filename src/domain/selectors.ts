@@ -21,17 +21,29 @@ export function selectRecentlyCheckedItems(state: GroupState, listId: string): I
     .sort((left, right) => compareHlc(left.doneHlc ?? left.lastHlc, right.doneHlc ?? right.lastHlc) || left.itemId.localeCompare(right.itemId))
 }
 
+/** All checked but not deleted items of a list, most recently checked first (overview "Abgehakt" section). */
+export function selectCheckedItems(state: GroupState, listId: string): ItemState[] {
+  return selectRecentlyCheckedItems(state, listId).slice().reverse()
+}
+
 /** Resolve author name/avatar from device pubkey using profiles and device names. */
-function resolveAuthor(authorDevicePub: string, state: GroupState): { name: string; avatar: string | null } {
-  const profile = state.profiles[authorDevicePub]
-  if (profile?.name) {
-    return { name: profile.name, avatar: profile.avatar }
+function resolveAuthor(
+  authorDevicePub: string,
+  state: GroupState,
+  memberIdsByDevicePub: Readonly<Record<string, string>>,
+): { name: string; avatar: string | null; profileName: string | null } {
+  // Profiles are keyed by member id; the mapping device -> member lives in the control chain.
+  const memberId = memberIdsByDevicePub[authorDevicePub]
+  const profile = memberId !== undefined ? state.profiles[memberId] : undefined
+  const profileName = profile?.name ?? null
+  if (profileName !== null) {
+    return { name: profileName, avatar: profile?.avatar ?? null, profileName }
   }
   const deviceName = state.deviceNames[authorDevicePub]
   if (deviceName) {
-    return { name: deviceName, avatar: null }
+    return { name: deviceName, avatar: null, profileName: null }
   }
-  return { name: 'Unbekannt', avatar: null }
+  return { name: 'Unbekannt', avatar: null, profileName: null }
 }
 
 /** Chat message view model for UI rendering. */
@@ -40,6 +52,9 @@ export interface ChatMessageViewModel {
   text: string
   authorDevicePub: string
   authorName: string
+  /** The profile name of the member, or null when it is not set (the author name then falls back). */
+  authorProfileName: string | null
+  authorDeviceName: string | null
   authorAvatar: string | null
   createdAtMs: number
   hlc: string
@@ -64,18 +79,27 @@ export function chatTimeAgoLabel(createdAtMs: number, nowMs: number): string {
 }
 
 /** All chat messages for a group, sorted by HLC (oldest first). */
-export function selectChatMessages(state: GroupState): ChatMessageViewModel[] {
+export function selectChatMessages(
+  state: GroupState,
+  memberIdsByDevicePub: Readonly<Record<string, string>> = {},
+): ChatMessageViewModel[] {
   const messages: ChatMessageViewModel[] = []
 
   for (const [messageId, messageState] of Object.entries(state.chatMessages)) {
     const { authorDevicePub, text, hlc, createdAtMs } = messageState
-    const { name: authorName, avatar: authorAvatar } = resolveAuthor(authorDevicePub, state)
+    const { name: authorName, avatar: authorAvatar, profileName: authorProfileName } = resolveAuthor(
+      authorDevicePub,
+      state,
+      memberIdsByDevicePub,
+    )
 
     messages.push({
       messageId,
       text,
       authorDevicePub,
       authorName,
+      authorProfileName,
+      authorDeviceName: state.deviceNames[authorDevicePub] ?? null,
       authorAvatar,
       createdAtMs,
       hlc,

@@ -4,7 +4,7 @@ import { getAppDatabase } from '../../data/appDatabase'
 import { createOpsRepository } from '../../data/opsRepository'
 import { LocalListStore, type MetaStore } from '../../data/localListStore'
 import { loadOrCreateDeviceIdentity } from '../../crypto/deviceIdentity'
-import { TEMPORARY_GROUP_ID } from '../../data/temporaryGroup'
+import { ensureGroupContext, loadControlChain } from '../../sync/groupContext'
 import type { GroupState } from '../../domain/fold'
 import type { Quantity, SignedOp } from '../../domain/types'
 import type { ChainDef } from '../../domain/store'
@@ -21,6 +21,14 @@ export interface LocalListController {
   checkItem(itemId: string): Promise<void>
   undoCheckItem(itemId: string): Promise<void>
   deleteItem(itemId: string): Promise<void>
+  updateItemDetails(
+    itemId: string,
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+  ): Promise<void>
+  renameDevice(name: string): Promise<void>
+  setProfileName(memberId: string, name: string): Promise<void>
+  /** Maps every known device pubkey to its member id (from the control chain). */
+  getMemberIdsByDevicePub(): Promise<Record<string, string>>
   setAtHome(itemId: string, qty: Quantity): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
   getOps(): Promise<SignedOp[]>
@@ -44,6 +52,15 @@ export interface LocalListController {
 
 let pendingStore: Promise<LocalListStore> | null = null
 
+/** Opens the store once; a failed attempt (e.g. during a join flow) is retried. */
+function storePromise(): Promise<LocalListStore> {
+  pendingStore ??= openStore().catch((cause: unknown) => {
+    pendingStore = null
+    throw cause
+  })
+  return pendingStore
+}
+
 async function openStore(): Promise<LocalListStore> {
   const database = getAppDatabase()
   const repository = createOpsRepository(database)
@@ -57,7 +74,18 @@ async function openStore(): Promise<LocalListStore> {
       await database.meta.put({ key, value })
     },
   }
-  const store = new LocalListStore({ repository, device, groupId: TEMPORARY_GROUP_ID, meta })
+  // One group context for ops, control chain, live sync and mailbox (Task 2).
+  const context = await ensureGroupContext(database, device)
+  if (context === null) {
+    throw new Error('Ein Beitritt wird gerade erwartet – öffne den Einladungslink erneut.')
+  }
+  const store = new LocalListStore({
+    repository,
+    device,
+    groupId: context.groupId,
+    meta,
+    getControlState: async () => (await loadControlChain(database)).state,
+  })
   await store.init()
   return store
 }
@@ -70,7 +98,7 @@ export function useLocalList(): LocalListController {
   const refresh = useCallback(async () => {
     try {
       setLoading(true)
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       setState(await store.loadState())
       setError(null)
     } catch (cause) {
@@ -87,7 +115,7 @@ export function useLocalList(): LocalListController {
   // Reload silently when ops change, e.g. because another device synced.
   useEffect(() => {
     const subscription = liveQuery(() => getAppDatabase().ops.count()).subscribe(() => {
-      void (pendingStore ??= openStore())
+      void (storePromise())
         .then((store) => store.loadState())
         .then(setState)
         .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler'))
@@ -98,7 +126,7 @@ export function useLocalList(): LocalListController {
   const run = useCallback(
     async (action: (store: LocalListStore) => Promise<void>) => {
       try {
-        const store = await (pendingStore ??= openStore())
+        const store = await (storePromise())
         await action(store)
         setState(await store.loadState())
         setError(null)
@@ -133,11 +161,24 @@ export function useLocalList(): LocalListController {
     (itemId: string) => run(async (store) => store.deleteItem(itemId)),
     [run],
   )
+  const updateItemDetails = useCallback(
+    (itemId: string, fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string }) =>
+      run(async (store) => store.updateItemDetails(itemId, fields)),
+    [run],
+  )
+  const renameDevice = useCallback(
+    (name: string) => run(async (store) => store.renameDevice(name)),
+    [run],
+  )
+  const setProfileName = useCallback(
+    (memberId: string, name: string) => run(async (store) => store.setProfileName(memberId, name)),
+    [run],
+  )
 
   const setAtHome = useCallback(
     async (itemId: string, qty: Quantity) => {
       try {
-        const store = await (pendingStore ??= openStore())
+        const store = await (storePromise())
         await store.setAtHome(itemId, qty)
         setState(await store.loadState())
         setError(null)
@@ -152,7 +193,7 @@ export function useLocalList(): LocalListController {
 
   const getOps = useCallback(async (): Promise<SignedOp[]> => {
     try {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return await store.getOps()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -162,7 +203,7 @@ export function useLocalList(): LocalListController {
 
   const getItemHistory = useCallback(async (itemId: string): Promise<ItemHistoryEntry[]> => {
     try {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       const ops = await store.getOps()
       return itemHistory(ops, itemId)
     } catch (cause) {
@@ -180,7 +221,7 @@ export function useLocalList(): LocalListController {
 
   const getPendingChatMessageIds = useCallback(async (): Promise<string[]> => {
     try {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return await store.getPendingChatMessageIds()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -197,7 +238,7 @@ export function useLocalList(): LocalListController {
 
   const getChatLastReadHlc = useCallback(async (): Promise<string | null> => {
     try {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return await store.getChatLastReadHlc()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -212,11 +253,21 @@ export function useLocalList(): LocalListController {
     [run],
   )
 
+  /** Maps every known device pubkey to its member id (from the control chain state). */
+  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
+    const controlState = (await loadControlChain(getAppDatabase())).state
+    const map: Record<string, string> = {}
+    for (const [devicePub, device] of Object.entries(controlState.devices)) {
+      map[devicePub] = device.memberId
+    }
+    return map
+  }, [])
+
   // ---- Store chains (SPEC §9) ----
 
   const getChainPreferences = useCallback(
     async (): Promise<Record<string, boolean>> => {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return store.getChainPreferences()
     },
     [],
@@ -224,7 +275,7 @@ export function useLocalList(): LocalListController {
 
   const setChainPreference = useCallback(
     async (chainId: string, oft: boolean) => {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       await store.setChainPreference(chainId, oft)
     },
     [],
@@ -232,7 +283,7 @@ export function useLocalList(): LocalListController {
 
   const getSelectedChain = useCallback(
     async (): Promise<string | null> => {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return store.getSelectedChain()
     },
     [],
@@ -240,7 +291,7 @@ export function useLocalList(): LocalListController {
 
   const selectChain = useCallback(
     async (chainId: string | null) => {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       await store.selectChain(chainId)
     },
     [],
@@ -248,7 +299,7 @@ export function useLocalList(): LocalListController {
 
   const getChainsWithPreferences = useCallback(
     async (): Promise<ChainDef[]> => {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return store.getChainsWithPreferences()
     },
     [],
@@ -261,7 +312,7 @@ export function useLocalList(): LocalListController {
       listId?: string,
     ): Promise<string[]> => {
       try {
-        const store = await (pendingStore ??= openStore())
+        const store = await (storePromise())
         const itemIds = await store.importRecipe(ingredients, source, listId)
         setState(await store.loadState())
         setError(null)
@@ -276,7 +327,7 @@ export function useLocalList(): LocalListController {
 
   const getDevicePub = useCallback(async (): Promise<string | null> => {
     try {
-      const store = await (pendingStore ??= openStore())
+      const store = await (storePromise())
       return store.getDevicePub()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unbekannter Fehler')
@@ -294,6 +345,10 @@ export function useLocalList(): LocalListController {
     checkItem,
     undoCheckItem,
     deleteItem,
+    updateItemDetails,
+    renameDevice,
+    getMemberIdsByDevicePub,
+    setProfileName,
     setAtHome,
     getItemHistory,
     sendChatMessage,

@@ -1,5 +1,79 @@
 # TODO List
 
+Read `SPEC.md` and `AGENTS.md` first. Section numbers below refer to `SPEC.md`.
+ 
+## Current state
+Live sync works through `src/sync/liveSync.ts` and `src/sync/syncController.ts` with a temporary pairing secret (card "Live-Sync" in `GroupView`). **If these files are missing, stop and tell the user.** Keep this behaviour working until task 2 replaces the pairing.
+ 
+The features below look finished and have unit tests, but do not work between devices.
+ 
+## Rules
+- One task per branch and pull request, in the order below. Stop after each.
+- A sync feature is **done only when a Playwright test with two separate browser contexts and a local test relay (`test/relay.ts`, §14) passes.** Unit tests with shared or fake storage do not count.
+- IndexedDB and localStorage are **local to one device**. They can never carry data to another device.
+- Never publish or connect to public relays in tests. Relay URLs must be overridable.
+- Code that is written must be called by the running app. Check with a search for its imports.
+ 
+## Task 1: Technik view (§8.9)
+Problem: `features/technik/TechnikView.tsx` only reloads local data. "Neu verbinden" and "Jetzt synchronisieren" call `controller.refresh()`, and the sync time is made up.
+ 
+- [x] Expose status from `syncController.ts`; add `syncNow()` (version vector exchange).
+- [x] "Neu verbinden" calls `reconnectSync()`; "Jetzt synchronisieren" calls `syncNow()`.
+- [x] Show the real last sync time, peers, connection path, relay states (`getRelaySockets()` from `trystero`), device key, ops per type, database size, persistent-storage state, app version and commit hash.
+- [x] "Diagnose kopieren" includes these values and no secrets.
+ 
+Done when: ~~two contexts show 1 peer and a last sync time that changes only after real data exchange.~~ **Done** - branch `todo/01-technik-view`, Playwright test `test/technik.spec.ts` (two browser contexts against the local relay `test/relay.ts`).
+ 
+## Task 2: Control chain drives sync (§5, §6.1, Phase 10)
+Problems:
+- Ops use the constant group id `default-group`; the chain uses the genesis event id.
+- `foldOps` is called without `controlState`, so no permission is enforced.
+- `ensureControlChain` creates a genesis on **every** device that opens "Gruppe". A joining device therefore already has its own chain.
+- The join link contains the **epoch key**. §7 forbids this.
+ 
+- [x] One group context (genesis id, epoch key) used by ops, control chain, live sync and mailbox. Derive room id, password, payload key and topic with `deriveGroupKeyDerivations`.
+- [x] Store control entries, ops and epoch keys per group. A joining device must not merge its own genesis into the joined chain.
+- [x] Exchange control chains over Trystero before ops. Require the signed `hello` of §6.1 and ignore unauthorised devices.
+- [x] Pass the control state to `foldOps` and to incoming op validation.
+- [x] "Mich mit einem weiteren Gerät hinzufügen" follows §7 over a Trystero room derived from a random **invite secret**: join request, 4-character code, manual confirmation, NIP-44 welcome. Replace the local queue in `joinQueue.ts` and the local welcome in `joinFlow.ts` with network messages.
+- [x] Remove the temporary pairing UI and secret. Data from before may be wiped only after asking the user in the UI.
+ 
+Done when: ~~context B joins via the link, A confirms, B sees the history; a third context without approval receives nothing.~~ **Done** — branch `todo/task2-control-sync`, Playwright test `test/group-join.spec.ts` (three contexts against the local relay).
+ 
+## Task 3: Nostr mailbox (§6.2, Phase 11)
+Problems in `sync/mailbox.ts`:
+- Events are signed and then discarded (`void event`). Nothing is published or subscribed, and the transport is never created.
+- It serialises `op.content` instead of the whole signed event, so the reader rejects every op.
+- The `expiration` tag is an ISO string; NIP-40 needs Unix seconds as a string.
+- The reader keys chunks by index only, so devices overwrite each other.
+- Plaintext is split by bytes (can cut a UTF-8 character) and each chunk is not valid JSON on its own.
+- A new debounce replaces the pending ops, so earlier changes are lost.
+- The outer key is the device key; §6.2 wants a random key per device and epoch.
+ 
+- [x] Publish and subscribe with `SimplePool`. Each chunk is complete JSON, at most 24 KB, keyed by (author, `d`).
+- [x] Publish this device's own ops from the database, not from the debounce argument. Debounce 5 s, flush on `hidden`, republish after 7 days.
+- [x] Read on start, on foreground, on reconnect and by subscription; merge control entries first.
+- [x] Mark ops as sent only after a relay accepted them.
+- [x] Remove `syncEngine.ts` or make it the single coordinator of both transports.
+- [x] Add a script that checks which public relays accept kind 30078; report the result to the user.
+ 
+Done when: ~~A adds an item and **closes**; then B opens and receives it.~~ **Done** — branch `todo/task3-mailbox`, Playwright test `test/mailbox.spec.ts` (local relay).
+ 
+## Task 4: Invite persons, removal, key rotation (§5, §7, Phase 12)
+Depends on tasks 2 and 3.
+- [ ] "Jemanden einladen": join request and welcome travel over Trystero **and** mailbox, so approval can happen later.
+- [ ] Enforce invite expiry and `maxUses`; publish an op archive after approval (§7).
+- [ ] UI to remove members and devices, with the warnings of §5.6.
+- [ ] Removal carries `cutoffs` and `wrappedKeys` for every remaining device (§5.5). `sync/keyRotation.ts` currently only creates a new key locally; other devices never get it.
+- [ ] Rejoin the room and republish under the new epoch; devices that were offline follow the chain.
+ 
+Done when: with three contexts, the removed one receives nothing new, the others converge, including one that was closed during the removal.
+ 
+## Report after each task
+What works, how it was tested, what was **not** tested (real phone, public relays, different networks).
+
+
+
 ## Group sharing / joining from the UI (SPEC §7)
 
 - [x] Problem: it is currently impossible to share/join a social group from the UI. The invite/join logic already exists in `src/sync/join.ts` (`buildJoinLink`, `encodeJoinPayload`, `decodeJoinPayload`, `confirmationCode`, `encryptWelcome`/`decryptWelcome`), but it is only used by `src/sync/join.test.ts` — no screen calls it.
@@ -46,13 +120,9 @@
 - [ ] For every flagged module, investigate and document **why** it is unused (phase planned but UI never wired, superseded, leftover, or feature gap) and **how** it should be wired into the UI: which screen/entry point per SPEC (e.g. §7 invitations → Gruppe screen, §9 stores → Mehr/Store view, §10 providers → detail view), which store/hook calls it needs, and which ops it should produce.
 - [ ] Turn each documented gap into its own actionable TODO item (like the "Group sharing / joining from the UI" section above) instead of one big lump; mark truly dead code for deletion (no dead code per SPEC §14).
 
-## Navigation shell: replace bottom bar with a sidepanel
+## Design overhaul
+- [x] The current design is lame — investigate how to make it look better. Candidate: Tailwind CSS (or a similar utility framework) with a reasonable default design.
 
-- [ ] Replace the current bottom navigation buttons (Liste / Chat / Gruppe / Mehr, built in Phase 14 per SPEC §8.1) with a modern sidepanel navigation.
-- [ ] Resolve the mobile-first tension first (SPEC §12: 360 px width, one-handed use, primary actions near the bottom): propose an adaptive pattern — e.g. permanent sidepanel on wide screens, collapsible drawer (hamburger) on phones — instead of a desktop-style always-open panel on mobile. Show the proposal before implementing.
-- [ ] Keep all current destinations reachable: Liste, Chat, Gruppe, Mehr (settings, stores, import, Technik); unread-chat badge must move with the entry; active item must be visually marked; keyboard/screen-reader accessible (SPEC §8.4 long-press alternative precedent).
-- [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
-- [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
 
 ## Technik view: connected peer count
 
@@ -75,6 +145,108 @@
 - [ ] Candidate causes to check, in order: (1) Did "Deploy to GitHub Pages" ever run successfully, and is Pages source set to "GitHub Actions"? (2) Did a "Refresh previews" run appear after each phase push, and did its `gh workflow run` step succeed? (3) The per-branch build runs the full test suite — a branch whose tests fail is skipped with only a `::warning::`, so red branches never appear in the list; check the run's step summary for `- FAILED <branch>` lines. (4) If the deploy ran before phase branches existed and no later deploy succeeded, `index.html` is stale/empty. (5) Deleted branches: on `delete` events the `if` in preview.yml can skip, leaving stale entries.
 - [ ] Deliverable: findings (which of the above is the actual cause, with run URLs/log excerpts), then a fix proposal — e.g. skip or trim the per-branch test run so previews build even when tests are red, surface failed branches on the listing, add a manual "Refresh previews" dispatch instruction to the README — and, after approval, the fix itself (`.github/workflows` changes need explicit user approval per AGENTS.md).
 
-## Design overhaul
-- [ ] The current design is lame — investigate how to make it look better. Candidate: Tailwind CSS (or a similar utility framework) with a reasonable default design. **Note: Tailwind is a new dev dependency, which per AGENTS.md needs explicit user approval before installing.** Alternatives to evaluate in the same investigation: CSS-only polish within the existing CSS Modules + custom properties setup (SPEC §12: mobile-first, rounded tiles, category colour accents, animations, light/dark themes, WCAG AA), and small UI tweaks (spacing, typography scale, better empty states, touch feedback) that need no new dependency.
-- [ ] Deliverable of the investigation: a short written comparison (Tailwind vs CSS-only polish), a recommended direction with a mockup-level description of the new look, and a decision question for the user if a new dependency is proposed.
+## Navigation shell: replace bottom bar with a sidepanel
+
+- [ ] Replace the current bottom navigation buttons (Liste / Chat / Gruppe / Mehr, built in Phase 14 per SPEC §8.1) with a modern sidepanel navigation.
+- [ ] Resolve the mobile-first tension first (SPEC §12: 360 px width, one-handed use, primary actions near the bottom): propose an adaptive pattern — e.g. permanent sidepanel on wide screens, collapsible drawer (hamburger) on phones — instead of a desktop-style always-open panel on mobile. Show the proposal before implementing.
+- [ ] Keep all current destinations reachable: Liste, Chat, Gruppe, Mehr (settings, stores, import, Technik); unread-chat badge must move with the entry; active item must be visually marked; keyboard/screen-reader accessible (SPEC §8.4 long-press alternative precedent).
+- [ ] Spec note: SPEC §8.1 ("Bottom bar") and §12 are affected — after the user approves the new pattern, update SPEC.md so it stays the source of truth.
+- [ ] Tests: navigation still renders all destinations, unread badge counts, active-route highlighting; existing tests that query the bottom bar are updated accordingly.
+
+
+## UI text and layout fixes (user feedback)
+
+- [x] Joiner pending screen: replace the doubled "Warte auf Bestätigung" text with „Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist: <code>“.
+- [x] Approver request row: „Ein Gerät namens „links“ möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: C7FF. Wenn nicht, handelt es sich um jemand anderen!“
+- [x] Join success: „Du bist der Gruppe „Einkaufsgruppe“ beigetreten.“ instead of name on a second line.
+- [x] Sub-headings (Beitrittsgesuche, Teilen, …) must not be rendered in CSS uppercase.
+- [x] Invite button label: „ein weiteres Gerät von mir hinzufügen“.
+- [x] Card label „Teilen“ → „Einladungen“.
+- [x] Mitglieder list: the current device is marked as „abcd (dieses Gerät)“.
+- [x] „Beitritt bestätigt.“ appears inside the Beitrittsgesuche card.
+- [x] A reload stays on the same tab.
+- [x] Technik: „Geräteschlüssel“ is called „Geräte-ID“ (it is a public identifier).
+- [x] Technik: „Relais“ is called „Relays“.
+- [x] Technik: the Relays values are aligned to the right.
+- [x] Technik: a slightly bigger separator above „App-Version“.
+
+## Various
+- [x] Adding a new list is already submitted when the first character was typed in.
+- [x] The default action for tapping an item should be "details". move the switcher into the settings tab.
+- [x] In the Gruppe view, show the users and devices as follows:
+Anna (7e3d)
+  Smartphone (3de5)
+  Desktop (8de4)
+Harold (8ea1) (dieser Nutzer)
+  iPhone (347b)
+  iPad (7ed4)
+- [x] In the Gruppe view, if an entry is "dieses Gerät" oder "dieser Nutzer", you can change the name.
+- [x] "Neu verbinden" should be a secondy button design.
+- [x] "ein weiteres Gerät von mit hinzufügen" should be a secondy button design.
+- [x] "jemanden einladen" should be a primary button design.
+- [x] "Commit" should be "git-Commit"
+- [x] change all ghost button designs to secondary button design.
+- [x] The chat window should basically look like WhatsApp: Avatar left (or right if own) of the chat bubble (but outside). User name on the top left inside the bubble. Device name on the top right inside the bubble. Time on the bottom right inside the bubble. Mark date changes with a chat bubble in the center.
+- [x] add a sample turn server (Google?) as placeholder.
+- [x] the "Stk" abbreviation should be "Stück".
+- [x] the overview should display the amount in "noch zu kaufen" rather than "Menge".
+- [x] In Detail view, the "Menge", "Notiz", "Kategorie" and "Liste" must be editable.
+- [x] "Stores" should be "Läden".
+- [x] "Artikel hinzufügen" should be placed above the whole overview and then separated.
+- [x] sort by "Name A-Z, "Name Z-A", "am neusten", "am ältesten", "Kategorie A-Z", "Kategorie Z-A".
+- [ ] Umbenennen should be a pen icon button. If there is a "Inhaber" badge, show it before the badge. Check if it could be a renamed that somehow shows up in-place of the name instead of showing a separate text input.
+- [ ] it seems that the device id gets renamed? or is the device is never shown at all?
+- [ ] always show the device id and the device name together. like:
+Geräte-ID: "Smartphone" 6edf
+(dieses Gerät) "iPad" 5424
+- [x] there are "btn-soft", "btn-primary" and "btn-secondary" used. only "btn-primary" and "btn-secondary" should be used. the designs of secondary design and soft should be swapped.
+- [x] the chat bubbles are good now. but the time should be on the same line as the last line of the chat message - not on a new line.
+- [ ] the own chat bubbles are invisible (or white on white)
+- [ ] the user name is not shown in the chat bubble anymore. instead, the device name is shown twice.
+
+## Rename as pen icon with in-place editing (user feedback)
+
+- [x] „Umbenennen“ is a pen icon button, shown before the role badge.
+- [x] The rename edits the name in place (the name itself becomes the input; Enter/blur saves, Escape cancels) instead of a separate text input row. The pen prefills the current name (never the id), and device labels always show the id next to the name („Laptop (3818)“) so no id is lost when a device is renamed.
+
+## Tab order (user feedback)
+
+- [x] Tabs reordered to Gruppen, Listen, Chat, Läden, Rezept, Einstellungen (was "Mehr"), Technik.
+
+## List filter layout (user feedback)
+
+- [x] The "Alle" and "Keine" buttons in the "Listen" filter overlay sit above the checkbox list.
+
+## Overview shows all checked items (user feedback)
+
+- [x] Below the open items the overview has a separated "Abgehakt" section listing every checked item of the visible lists (newest first, respecting search/list/tag filters), each with a relative time and a "Rückgängig" button; the empty state only appears when there is nothing open and nothing checked.
+
+## Detail view: "Gekauft" returns to the overview (user feedback)
+
+- [x] Clicking "Gekauft" in the item detail view checks the item and closes the detail, returning to the overview (undo for the purchase stays available there).
+
+## Chat shows person name and device name (user feedback)
+
+- [x] The chat bubble header now shows "Anna (Smartphone)" — person name plus device name. Underlying bug fixed: the chat resolved profiles by device pubkey although profiles are keyed by member id; `selectChatMessages` now receives the device-to-member mapping from the control chain (new controller method `getMemberIdsByDevicePub`). Without a profile name only the device name is shown.
+
+## Consistent id style (user feedback)
+
+- [x] All shown ids (member id, device id, group id, Technik device key) use the same style: `font-mono` and muted text color.
+
+## Chat bubble visibility and name display (user feedback)
+
+- [x] Own chat bubbles were white on white: `bg-primary-button` had no Tailwind token (the CSS variable existed only for `.btn-primary`); the token is now mapped in `@theme inline`, so own bubbles render solid blue with white text.
+- [x] The device name was shown twice and the person name not at all: the author name falls back to the device name when no profile is set — the top-right device name is now only rendered when it differs from the author name.
+
+## Button set, device labels and chat time (user feedback)
+
+- [x] Only `btn-primary` and `btn-secondary` are used: the `soft` design is removed and the `secondary` design swapped with it (secondary is now the tinted style); danger buttons become a tinted secondary-danger variant.
+- [x] Device rows always show device name and device id together in the form „Smartphone“ 6edf (unnamed devices show only the id), plus „(dieses Gerät)“ on the own device.
+- [x] Chat: the time sits on the same line as the last line of the message (wrapped text flows around it), together with „noch nicht gesendet“.
+- [x] Pen-icon rename and in-place editing re-verified on the Gruppe view (pen before the role badge; name edits in place).
+
+## Activity log with human-readable lines (user feedback)
+
+- [x] The in-app log shows who did what: item added/renamed/checked/unchecked/deleted/restored, list created, chat message sent (without text), member/device joined, group renamed, member/device removed, invites created/revoked, owner/role changes, genesis — in German (SPEC §1), actor resolved from the control chain (person name → device name → shortened device key).
+- [x] Transport plumbing („received N control entries and N ops“, „chunk accepted by a relay“) is debug level; „peer connected“/„connection lost“/join request/„sync finished (counts)“ stay info per SPEC §13.
+- [x] A reload never replays the history: the first snapshot after app start is absorbed silently, afterwards every new op/control entry is logged exactly once (watermark sets, shared across live sync and mailbox).

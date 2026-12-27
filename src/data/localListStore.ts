@@ -5,6 +5,7 @@ import { createHybridClock, isFutureHlc, nextHlc, observeHlc } from '../domain/h
 import type { HybridClockState } from '../domain/hlc'
 import type { OpBody, Quantity, SignedOp } from '../domain/types'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
+import type { ControlState } from '../domain/control'
 import type { OpsRepository } from './opsRepository'
 import { selectList, selectOpenItems } from '../domain/selectors'
 
@@ -32,6 +33,8 @@ export interface LocalListStoreOptions {
   groupId: string
   meta?: MetaStore
   now?: () => number
+  /** Folds ops with the control state so permissions are enforced (SPEC §5.3). */
+  getControlState?: () => Promise<ControlState | null>
 }
 
 export interface ListItemView {
@@ -61,6 +64,7 @@ export class LocalListStore {
   private readonly groupId: string
   private readonly now: () => number
   private readonly meta: MetaStore | null
+  private readonly getControlState: (() => Promise<ControlState | null>) | null
   private clock: HybridClockState
 
   constructor(options: LocalListStoreOptions) {
@@ -69,6 +73,7 @@ export class LocalListStore {
     this.groupId = options.groupId
     this.now = options.now ?? Date.now
     this.meta = options.meta ?? null
+    this.getControlState = options.getControlState ?? null
     this.clock = createHybridClock(options.device.devicePub, this.now())
   }
 
@@ -152,7 +157,8 @@ export class LocalListStore {
 
   public async loadState(): Promise<GroupState> {
     const ops = await this.repository.getAllOps()
-    return foldOps(ops, this.groupId, this.now()).state
+    const controlState = this.getControlState === null ? null : await this.getControlState()
+    return foldOps(ops, this.groupId, this.now(), controlState).state
   }
 
   // ---- Chat (SPEC §8.8) ----
@@ -293,6 +299,29 @@ export class LocalListStore {
   }
 
   /** Set the "noch zuhause" quantity of an item (SPEC §8.3/§8.4). */
+  /** Updates editable item details (SPEC §8.5, user feedback): name, qty, note, category, list. */
+  public async updateItemDetails(
+    itemId: string,
+    fields: { name?: string; qty?: Quantity; note?: string; categoryId?: string; listId?: string },
+  ): Promise<void> {
+    if (Object.keys(fields).length === 0) return
+    await this.appendOp('item.update', { itemId, fields })
+  }
+
+  /** Renames this device (SPEC §5.3: device.rename is valid for own devices). */
+  public async renameDevice(name: string): Promise<void> {
+    const trimmed = name.trim()
+    if (trimmed === '') return
+    await this.appendOp('device.rename', { devicePub: this.device.devicePub, name: trimmed })
+  }
+
+  /** Sets this member's profile name (SPEC §5.3: profile.set for the own member). */
+  public async setProfileName(memberId: string, name: string): Promise<void> {
+    const trimmed = name.trim()
+    if (trimmed === '') return
+    await this.appendOp('profile.set', { memberId, name: trimmed })
+  }
+
   public async setAtHome(itemId: string, qty: Quantity): Promise<void> {
     await this.appendOp('item.update', { itemId, fields: { atHome: qty } })
   }

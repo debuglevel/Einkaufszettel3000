@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { loadTapBehaviour, saveTapBehaviour, tapBehaviourKey } from './settings'
 
 describe('settings', () => {
-  it('default tap behaviour is check', () => {
-    expect(loadTapBehaviour()).toBe('check')
+  it('default tap behaviour is details (user feedback)', () => {
+    expect(loadTapBehaviour()).toBe('details')
   })
 
   it('loads saved tap behaviour', () => {
@@ -20,6 +20,6 @@ describe('settings', () => {
 
   it('ignores invalid stored values', () => {
     localStorage.setItem(tapBehaviourKey(), 'bogus')
-    expect(loadTapBehaviour()).toBe('check')
+    expect(loadTapBehaviour()).toBe('details')
   })
 })

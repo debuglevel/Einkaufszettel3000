@@ -20,7 +20,7 @@ This file is the single source of truth. Work through the phases in §15 in orde
 | Concern | Choice |
 |---|---|
 | Build | Vite, `base: './'` |
-| UI | React 19, function components, CSS Modules + CSS custom properties |
+| UI | React 19, function components, Tailwind CSS v4 utilities; light/dark theming via CSS custom properties (`data-theme` + `@custom-variant dark`) |
 | Routing | React Router `HashRouter` (GitHub Pages has no SPA fallback) |
 | Storage | Dexie 4 + `dexie-react-hooks` (`useLiveQuery`) |
 | Signing, relay access, key wrapping | `nostr-tools` 2.x |
@@ -230,7 +230,7 @@ So the app syncs when no other device is online.
 
 Two actions, both as QR code **and** link (with Web Share API button):
 
-- **"Mich mit einem weiteren Gerät hinzufügen"** (any member, for themselves)
+- **„ein weiteres Gerät von mir hinzufügen“** (any member, for themselves)
 - **"Jemanden einladen"** (owner/admin)
 
 Link: `<appUrl>#/join/<base64url({groupId, secret, kind: 'device'|'person', expiresAt})>`. It never contains the group key.
@@ -241,7 +241,7 @@ Link: `<appUrl>#/join/<base64url({groupId, secret, kind: 'device'|'person', expi
 4. The approver appends `member.add` or `device.add` and returns a welcome, NIP-44-encrypted to the joiner: control chain and current epoch key. It then publishes an op archive under the current epoch.
 5. The joiner verifies that the chain's genesis id equals `groupId`.
 
-Show a clear pending state: "Warte auf Bestätigung. Das Gerät, das dich eingeladen hat, muss die App einmal öffnen."
+Show a clear pending state: „Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist: <code>“. The approver may process the request later.
 
 ## 8. Features
 
@@ -345,7 +345,7 @@ Parse both **JSON-LD** and **microdata**. Input paths, all leading to the same p
 
 ## 12. Design
 
-Mobile-first (360 px width), touch targets ≥ 48 px, one-handed use, input and primary actions near the bottom. Clean but playful: rounded tiles, category colour accents, emoji symbols, small check-off animation, friendly empty states. Respect `prefers-reduced-motion` and safe-area insets. Light and dark theme via CSS custom properties, WCAG AA contrast. Do not convey state by colour alone.
+Mobile-first (360 px width), touch targets ≥ 48 px, one-handed use, input and primary actions near the bottom. Clean but playful: rounded tiles, category colour accents, emoji symbols, small check-off animation, friendly empty states. Respect `prefers-reduced-motion` and safe-area insets. Light and dark theme via CSS custom properties, WCAG AA contrast. Do not convey state by colour alone. The design tokens live in `src/index.css`: `data-theme`-switched custom properties mapped into Tailwind color tokens via `@theme inline`, category accent colours, and shared primitives (`.btn`, `.card`, `.field`, `.chip`, `.overlay`). Screens are styled with Tailwind utilities; CSS Modules are no longer used.
 
 ## 13. Logging
 

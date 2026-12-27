@@ -31,7 +31,7 @@ export interface UseChatResult {
  */
 export function useChat(): UseChatResult {
   const controller = useLocalList()
-  const { state, sendChatMessage, getPendingChatMessageIds, confirmChatMessageSent, getChatLastReadHlc, setChatLastReadHlc, getDevicePub } = controller
+  const { state, sendChatMessage, getPendingChatMessageIds, confirmChatMessageSent, getChatLastReadHlc, setChatLastReadHlc, getDevicePub, getMemberIdsByDevicePub } = controller
 
   const [messages, setMessages] = useState<ChatMessageViewModel[]>([])
   const [pendingMessageIds, setPendingMessageIds] = useState<Set<string>>(new Set())
@@ -59,12 +59,21 @@ export function useChat(): UseChatResult {
     }
   }, [getPendingChatMessageIds, getChatLastReadHlc, getDevicePub])
 
-  // Recompute messages whenever the store state changes.
+  // Recompute messages whenever the store state changes. The device-to-member mapping
+  // comes from the control chain and lets the selector resolve profile names.
   useEffect(() => {
     if (state === null) return
-    setMessages(selectChatMessages(state))
+    let cancelled = false
+    void (async () => {
+      const memberIdsByDevicePub = await getMemberIdsByDevicePub()
+      if (cancelled) return
+      setMessages(selectChatMessages(state, memberIdsByDevicePub))
+    })()
     void getPendingChatMessageIds().then((ids) => setPendingMessageIds(new Set(ids)))
-  }, [state, getPendingChatMessageIds])
+    return () => {
+      cancelled = true
+    }
+  }, [state, getPendingChatMessageIds, getMemberIdsByDevicePub])
 
   const unreadCount = useMemo(() => {
     if (lastReadHlc === null) {

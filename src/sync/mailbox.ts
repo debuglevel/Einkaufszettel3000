@@ -1,36 +1,44 @@
 /**
- * Nostr mailbox transport (SPEC §6.2, §11).
- * Kind 30078 (NIP-78). Content = AES-GCM of `{control?: SignedEvent[]; ops: SignedEvent[]}`
- * with payloadKey, plaintext <= 24 KB per chunk.
- * Tags: ['d', '<chunkIndex>'], ['t', mailboxTopic], ['expiration', ISO + 90 days].
+ * Store-and-forward mailbox over Nostr relays (SPEC §6.2, TODO Task 3).
  *
- * Publishing: debounce 5 s after last change, on visibilitychange hidden,
- * republish everything if older than 7 days.
- * Reading: on start / foreground / reconnect; subscribe while open:
- * `{kinds:[30078], '#t':[topic]}`.
+ * Event kind 30078 (NIP-78). Content = AES-GCM (random IV) of a complete JSON
+ * chunk `{control?: SignedEvent[], ops: SignedEvent[]}` encrypted with the
+ * group's payloadKey; every chunk is at most 24 KB and valid JSON on its own.
+ * Tags: `['d', chunkIndex]`, `['t', mailboxTopic]`, `['expiration', unixSeconds]`
+ * (NIP-40 wants Unix seconds as a string).
+ * The outer event is signed with a random per-device-and-epoch key so relays
+ * cannot link groups; authenticity comes from the inner signatures.
+ * Publishing: all of this device's own ops are read from the database (never
+ * from the debounce argument), debounced 5 s, flushed on hidden, republished
+ * after 7 days. Ops count as sent only after a relay accepted the chunk.
+ * Reading: on start, on foreground, on reconnect and by subscription while
+ * open; control entries are merged before the ops.
  */
 
-import { z } from 'zod'
+import { SimplePool } from 'nostr-tools/pool'
 import { finalizeEvent, verifyEvent } from 'nostr-tools/pure'
 import type { Event } from 'nostr-tools/pure'
+import { z } from 'zod'
 import { bytesToHex, hexToBytes } from '../lib/hex'
 import type { AppDatabase } from '../data/db'
 import type { SignedOp } from '../domain/types'
-import type { GroupContext, SyncTransport, TransportStatus } from '../sync/types'
+import type { SignedControlEvent } from '../domain/controlEvents'
 
 const MAILBOX_KIND = 30078
 const MAX_CHUNK_BYTES = 24 * 1024
 const DEBOUNCE_MS = 5000
+const REPUBLISH_AFTER_MS = 7 * 24 * 60 * 60 * 1000
+const EXPIRATION_DAYS = 90
+const LAST_PUBLISH_KEY = 'mailbox-last-publish-at'
 
-const mailboxBodySchema = z.object({
-  control: z.array(z.string()).optional(),
-  ops: z.array(z.string()),
-})
+export type MailboxBody = {
+  control?: SignedControlEvent[]
+  ops: SignedOp[]
+}
 
-export type MailboxBody = z.infer<typeof mailboxBodySchema>
-
-export function expirationIso(): string {
-  return new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString()
+/** NIP-40 expiration as Unix seconds in a string tag. */
+export function expirationTagValue(nowMs: number = Date.now()): string {
+  return String(Math.floor((nowMs + EXPIRATION_DAYS * 24 * 60 * 60 * 1000) / 1000))
 }
 
 export async function aesGcmEncrypt(plaintext: string, keyHex: string): Promise<string> {
@@ -43,11 +51,10 @@ export async function aesGcmEncrypt(plaintext: string, keyHex: string): Promise<
     false,
     ['encrypt'],
   )
-  const encoded = new TextEncoder().encode(plaintext)
   const ciphertext = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv: iv as unknown as BufferSource, additionalData: new Uint8Array(0) as unknown as BufferSource },
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
     cryptoKey,
-    encoded,
+    new TextEncoder().encode(plaintext),
   )
   return `${bytesToHex(iv)}:${bytesToHex(new Uint8Array(ciphertext))}`
 }
@@ -64,174 +71,263 @@ export async function aesGcmDecrypt(payload: string, keyHex: string): Promise<st
     false,
     ['decrypt'],
   )
-  const ciphertext = hexToBytes(ctHex)
   const plaintext = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: iv as unknown as BufferSource, additionalData: new Uint8Array(0) as unknown as BufferSource },
+    { name: 'AES-GCM', iv: iv as unknown as BufferSource },
     cryptoKey,
-    ciphertext as unknown as ArrayBuffer,
+    hexToBytes(ctHex) as unknown as ArrayBuffer,
   )
   return new TextDecoder().decode(plaintext)
 }
 
-export function chunkText(text: string, maxBytes: number = MAX_CHUNK_BYTES): string[] {
-  const bytes = new TextEncoder().encode(text)
-  const chunks: string[] = []
-  for (let offset = 0; offset < bytes.length; offset += maxBytes) {
-    chunks.push(new TextDecoder().decode(bytes.subarray(offset, offset + maxBytes)))
+/**
+ * Splits the entries into complete-JSON chunks of at most 24 KB of plaintext:
+ * the first chunk carries the control entries, the following chunks carry ops.
+ * Never cuts a JSON document in half (the old byte-wise split is gone).
+ */
+export function chunkMailboxBody(
+  control: SignedControlEvent[],
+  ops: SignedOp[],
+  maxBytes: number = MAX_CHUNK_BYTES,
+): MailboxBody[] {
+  const chunks: MailboxBody[] = []
+  const controlChunk: MailboxBody = { ops: [] }
+  if (control.length > 0) controlChunk.control = control
+  if (JSON.stringify(controlChunk).length <= maxBytes || control.length > 0) {
+    if (control.length > 0) chunks.push(controlChunk)
+  }
+  let current: MailboxBody = { ops: [] }
+  let currentSize = JSON.stringify(current).length
+  for (const op of ops) {
+    const entry = JSON.stringify(op)
+    if (currentSize + entry.length + 1 > maxBytes && current.ops.length > 0) {
+      chunks.push(current)
+      current = { ops: [] }
+      currentSize = JSON.stringify(current).length
+    }
+    current.ops.push(op)
+    currentSize += entry.length + 1
+  }
+  if (current.ops.length > 0 || chunks.length === 0) {
+    chunks.push(current)
   }
   return chunks
 }
 
-export async function readMailboxEvents(
+const eventSchema = z.object({
+  id: z.string(),
+  pubkey: z.string(),
+  created_at: z.number(),
+  kind: z.number(),
+  tags: z.array(z.array(z.string())),
+  content: z.string(),
+  sig: z.string(),
+})
+
+export interface DecodedMailbox {
+  control: SignedControlEvent[]
+  ops: SignedOp[]
+}
+
+/**
+ * Decodes kind-30078 events for one topic: keeps the newest event per
+ * (author, `d`) pair — replaceable events — then decrypts and validates each
+ * chunk. Inner signatures are verified; malformed or wrong-topic input is
+ * ignored.
+ */
+export async function readMailboxChunks(
   events: Event[],
   topic: string,
   payloadKey: string,
-): Promise<SignedOp[]> {
-  const byChunk = new Map<number, string>()
-  for (const ev of events) {
-    if (ev.kind !== MAILBOX_KIND) continue
-    if (!ev.tags.some((tag) => tag[0] === 't' && tag[1] === topic)) continue
-    if (!verifyEvent(ev)) continue
-    const chunkTag = ev.tags.find((tag) => tag[0] === 'd')
-    if (!chunkTag) continue
-    const index = Number.parseInt(chunkTag[1], 10)
-    if (Number.isNaN(index)) continue
-    byChunk.set(index, ev.content)
-  }
-
-  const sorted = [...byChunk.entries()].sort(([a], [b]) => a - b)
-  const decryptedChunks: string[] = []
-  for (const [, ciphertext] of sorted) {
-    decryptedChunks.push(await aesGcmDecrypt(ciphertext, payloadKey))
-  }
-
-  const plaintext = decryptedChunks.join('')
-  let parsedJson: unknown
-  try {
-    parsedJson = JSON.parse(plaintext)
-  } catch {
-    return [] // malformed mailbox content is ignored (zod-validated external data)
-  }
-  const parsed = mailboxBodySchema.safeParse(parsedJson)
-  if (!parsed.success) return []
-
-  const ops: SignedOp[] = []
-  for (const opJson of parsed.data.ops) {
-    try {
-      const op: SignedOp = JSON.parse(opJson)
-      if (verifyEvent(op)) ops.push(op)
-    } catch {
-      // ignore malformed chunk entries
+): Promise<DecodedMailbox> {
+  const newestByChunk = new Map<string, Event>()
+  for (const raw of events) {
+    const parsed = eventSchema.safeParse(raw)
+    if (!parsed.success) continue
+    const event = parsed.data as unknown as Event
+    if (event.kind !== MAILBOX_KIND) continue
+    if (!event.tags.some((tag) => tag[0] === 't' && tag[1] === topic)) continue
+    if (!verifyEvent(event)) continue
+    const dTag = event.tags.find((tag) => tag[0] === 'd')?.[1]
+    if (dTag === undefined) continue
+    const key = `${event.pubkey}\u0000${dTag}`
+    const previous = newestByChunk.get(key)
+    if (previous === undefined || event.created_at >= previous.created_at) {
+      newestByChunk.set(key, event)
     }
   }
-  return ops
+
+  const control: SignedControlEvent[] = []
+  const ops: SignedOp[] = []
+  for (const event of newestByChunk.values()) {
+    let plaintext: string
+    try {
+      plaintext = await aesGcmDecrypt(event.content, payloadKey)
+    } catch {
+      continue // foreign payload key or tampered chunk
+    }
+    let body: unknown
+    try {
+      body = JSON.parse(plaintext)
+    } catch {
+      continue
+    }
+    const parsedBody = z.object({
+      control: z.array(eventSchema).optional(),
+      ops: z.array(eventSchema),
+    }).safeParse(body)
+    if (!parsedBody.success) continue
+    for (const entry of parsedBody.data.control ?? []) {
+      const signed = entry as unknown as SignedControlEvent
+      if (signed.kind === 9901 && verifyEvent(signed)) control.push(signed)
+    }
+    for (const entry of parsedBody.data.ops) {
+      const signed = entry as unknown as SignedOp
+      if (signed.kind === 9900 && verifyEvent(signed)) ops.push(signed)
+    }
+  }
+  return { control, ops }
 }
 
-export interface MailboxTransportOptions {
-  /** Device identity: secret key for outer Nostr signing, pub key hex. */
-  devicePub: string
-  deviceSecretKey: Uint8Array
+export interface MailboxCoordinatorOptions {
+  database: AppDatabase
+  /** Signs the outer events; random per device and epoch (SPEC §6.2). */
+  signerSecretKey: Uint8Array
+  groupId: string
+  payloadKey: string
+  mailboxTopic: string
+  relayUrls: string[]
+  /** This device's own ops of the group (read from the database). */
+  getOwnOps: () => Promise<SignedOp[]>
+  /** Signed control entries to publish in the first chunk. */
+  getControlEntries: () => Promise<SignedControlEvent[]>
+  /** Merges received control entries (before the ops are applied). */
+  onControlEntries: (entries: SignedControlEvent[]) => Promise<void>
+  /** Applies received ops (already verified; permission-checked by the caller). */
+  onOps: (ops: SignedOp[]) => Promise<void>
+  /** Ops whose chunk a relay accepted (SPEC §8.8 "noch nicht gesendet"). */
+  onOpsConfirmed?: (ops: SignedOp[]) => void
+  /** Pool overridable for tests. */
+  pool?: SimplePool
+  /** Log namespace debug hook. */
+  onLog?: (message: string) => void
 }
 
+export interface MailboxCoordinator {
+  start(): Promise<void>
+  stop(): Promise<void>
+  /** Debounced publish: 5 s after the last change (SPEC §6.2). */
+  schedulePublish(): void
+  /** Immediate publish of all own ops + control entries. */
+  publishNow(): Promise<void>
+}
 
-export function createMailboxTransport(
-  db: AppDatabase,
-  context: GroupContext,
-  opts: MailboxTransportOptions,
-): SyncTransport {
+export function createMailboxCoordinator(options: MailboxCoordinatorOptions): MailboxCoordinator {
+  const pool = options.pool ?? new SimplePool()
   let timer: ReturnType<typeof setTimeout> | null = null
-  let pending = false
-  let handler: ((ops: SignedOp[]) => void) | null = null
+  let subscriptionClosed = false
+  let starting: Promise<void> | null = null
+  const log = (message: string): void => { options.onLog?.(message) }
 
-  async function lastPublished(): Promise<number | null> {
-    const rec = await db.meta.get('mailbox-last-publish-at')
-    if (rec === undefined) return null
-    return (rec.value as { lastPublishAt: number }).lastPublishAt
+  async function lastPublishedAt(): Promise<number | null> {
+    const record = await options.database.meta.get(LAST_PUBLISH_KEY)
+    if (record === undefined) return null
+    const value = record.value as { lastPublishAt?: number }
+    return typeof value?.lastPublishAt === 'number' ? value.lastPublishAt : null
   }
 
-  async function publishBatch(ops: SignedOp[]): Promise<void> {
-    pending = false
-    const payload: MailboxBody = { ops: ops.map((op) => op.content), control: [] }
-    const plaintext = JSON.stringify(payload)
-    const chunks = chunkText(plaintext)
-
+  async function publishChunks(chunks: MailboxBody[], chunkOps: SignedOp[][]): Promise<void> {
     for (let index = 0; index < chunks.length; index += 1) {
-      const ciphertext = await aesGcmEncrypt(chunks[index], context.payloadKey)
+      const ciphertext = await aesGcmEncrypt(JSON.stringify(chunks[index]), options.payloadKey)
       const event = finalizeEvent(
         {
           kind: MAILBOX_KIND,
           tags: [
             ['d', String(index)],
-            ['t', context.mailboxTopic],
-            ['expiration', expirationIso()],
+            ['t', options.mailboxTopic],
+            ['expiration', expirationTagValue()],
           ],
           content: ciphertext,
           created_at: Math.floor(Date.now() / 1000),
         },
-        opts.deviceSecretKey,
+        options.signerSecretKey,
       )
-      // The event is handed to the relay pool by the SyncEngine (later phase);
-      // here we only sign it so the chunk is ready to publish.
-      void event
+      const publications = pool.publish(options.relayUrls, event)
+      try {
+        // Ops count as sent only after a relay accepted the chunk.
+        await Promise.any(publications)
+        if (chunkOps[index]?.length) options.onOpsConfirmed?.(chunkOps[index])
+        log(`chunk ${index} accepted by a relay`)
+      } catch {
+        log(`chunk ${index} rejected by every relay`)
+      }
     }
-
-    // Track the last publish for the 7-day full-republish rule (SPEC §6.2).
-    await lastPublished()
-    await db.meta.put({
-      key: 'mailbox-last-publish-at',
-      value: { lastPublishAt: Date.now() },
-    })
+    await options.database.meta.put({ key: LAST_PUBLISH_KEY, value: { lastPublishAt: Date.now() } })
   }
 
-  function cancelTimer(): void {
-    pending = false
+  async function publishNow(): Promise<void> {
     if (timer !== null) {
       clearTimeout(timer)
       timer = null
     }
+    const [control, ownOps] = await Promise.all([options.getControlEntries(), options.getOwnOps()])
+    const chunks = chunkMailboxBody(control, ownOps)
+    const chunkOps = chunks.map((chunk) => chunk.ops)
+    await publishChunks(chunks, chunkOps)
   }
 
-  /** Debounced publish: 5 s after the last change (SPEC §6.2). */
-  function schedulePublish(ops: SignedOp[]): void {
-    cancelTimer()
-    pending = true
+  function schedulePublish(): void {
+    if (timer !== null) clearTimeout(timer)
     timer = setTimeout(() => {
       timer = null
-      void publishBatch(ops)
+      void publishNow().catch((cause: unknown) => log(`publish failed: ${String(cause)}`))
     }, DEBOUNCE_MS)
   }
 
-  async function start(groupContext: GroupContext): Promise<void> {
-    void groupContext
-    void pending
-  }
-
-  async function stop(): Promise<void> {
-    cancelTimer()
-  }
-
-  async function publish(ops: SignedOp[]): Promise<void> {
-    if (ops.length === 0) return
-    schedulePublish(ops)
-  }
-
-  function onReceive(callback: (ops: SignedOp[]) => void): () => void {
-    handler = callback
-    return () => {
-      if (handler === callback) handler = null
+  async function handleIncoming(events: Event[]): Promise<void> {
+    const decoded = await readMailboxChunks(events, options.mailboxTopic, options.payloadKey)
+    // Control entries are merged before the ops (SPEC §6.2).
+    if (decoded.control.length > 0) await options.onControlEntries(decoded.control)
+    if (decoded.ops.length > 0) await options.onOps(decoded.ops)
+    if (decoded.control.length > 0 || decoded.ops.length > 0) {
+      log(`received ${decoded.control.length} control entries and ${decoded.ops.length} ops`)
     }
   }
 
-  function status(): TransportStatus {
-    return { state: 'connected', lastSyncAt: null }
+  async function start(): Promise<void> {
+    if (starting !== null) return starting
+    starting = (async () => {
+      const filter = { kinds: [MAILBOX_KIND], '#t': [options.mailboxTopic] }
+      // Read on start …
+      const initial = await pool.querySync(options.relayUrls, filter, { maxWait: 5000 })
+      await handleIncoming([...initial])
+      // … and subscribe while open.
+      pool.subscribeMany(options.relayUrls, filter, {
+        onevent: (event: Event) => {
+          void handleIncoming([event]).catch(() => {})
+        },
+        onclose: () => {
+          subscriptionClosed = true
+        },
+      })
+      // Republish everything if the last publish is older than 7 days.
+      const last = await lastPublishedAt()
+      if (last === null || Date.now() - last > REPUBLISH_AFTER_MS) {
+        await publishNow()
+      }
+    })()
+    return starting
   }
 
-  return {
-    name: 'mailbox',
-    start,
-    stop,
-    publish,
-    onReceive,
-    status,
+  async function stop(): Promise<void> {
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
+    if (!subscriptionClosed) {
+      for (const url of options.relayUrls) pool.close([url])
+    }
+    starting = null
   }
+
+  return { start, stop, schedulePublish, publishNow }
 }

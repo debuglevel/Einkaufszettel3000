@@ -6,15 +6,9 @@ interface ImportMeta {
   readonly env: ImportMetaEnv
 }
 
-declare module '*.module.css' {
-  const classes: Record<string, string>
-  export default classes
-}
-
-declare module '*.css' {
-  const classes: Record<string, string>
-  export default classes
-}
+/** Injected by Vite (vite.config.ts); shown in the Technik view (SPEC §8.9). */
+declare const __APP_VERSION__: string
+declare const __COMMIT_HASH__: string
 
 /*
  * The `qrcode` package (SPEC §2) ships without its own type definitions and

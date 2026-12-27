@@ -32,7 +32,6 @@ describe('keyRotation', () => {
   function newContext(): GroupContext {
     return {
       groupId: 'group-1',
-      derivationSecret: 'pairing-secret',
       roomId: 'room-1',
       roomPassword: 'pass-1',
       payloadKey: 'payloadKey-from-pairing',
@@ -45,18 +44,18 @@ describe('keyRotation', () => {
   describe('rotateEpochKey', () => {
     it('stores a new epoch key in meta and returns derivations (SPEC §12)', async () => {
       const database = createAppDatabase()
-      const first = await rotateEpochKey(database)
-      const second = await rotateEpochKey(database)
+      const first = await rotateEpochKey(database, 'group-1')
+      const second = await rotateEpochKey(database, 'group-1')
       expect(first.newEpochKeyHex).not.toBe(second.newEpochKeyHex)
       // meta should contain the second key
-      const meta = await database.meta.get('epoch-key')
+      const meta = await database.meta.get('epoch-key:group-1')
       expect(meta?.value).toEqual({ epochKey: second.newEpochKeyHex })
       await database.delete()
     })
 
     it('derivations differ after rotation', async () => {
       const database = createAppDatabase()
-      const { derivations } = await rotateEpochKey(database)
+      const { derivations } = await rotateEpochKey(database, 'group-1')
       expect(derivations.payloadKey).toMatch(/^[0-9a-f]{64}$/)
       expect(derivations.roomPassword).toMatch(/^[0-9a-f]{64}$/)
       expect(derivations.roomId).toMatch(/^[0-9a-f]{64}$/)
@@ -84,14 +83,13 @@ describe('keyRotation', () => {
   describe('applyDerivationsToContext', () => {
     it('updates all four group key fields while preserving other fields', async () => {
       const context = newContext()
-      const result = await rotateEpochKey(createAppDatabase())
+      const result = await rotateEpochKey(createAppDatabase(), 'group-1')
       const next = applyDerivationsToContext(context, result.derivations)
       expect(next.payloadKey).not.toBe(context.payloadKey)
       expect(next.roomPassword).not.toBe(context.roomPassword)
       expect(next.roomId).not.toBe(context.roomId)
       expect(next.mailboxTopic).not.toBe(context.mailboxTopic)
       expect(next.groupId).toBe(context.groupId)
-      expect(next.derivationSecret).toBe(context.derivationSecret)
       expect(next.appId).toBe(context.appId)
       expect(next.relayUrls).toEqual(context.relayUrls)
     })
@@ -111,6 +109,7 @@ describe('keyRotation', () => {
       }
       const { state: nextState, context: nextContext } = await applyControlEntry(
         database,
+        'group-1',
         state,
         'deviceA',
         entry,
@@ -139,6 +138,7 @@ describe('keyRotation', () => {
       }
       const { state: nextState, context: nextContext } = await applyControlEntry(
         database,
+        'group-1',
         state,
         'unknownDevice',
         entry,
@@ -162,6 +162,7 @@ describe('keyRotation', () => {
       }
       const { state: nextState, context: nextContext } = await applyControlEntry(
         database,
+        'group-1',
         state,
         'deviceA',
         entry,

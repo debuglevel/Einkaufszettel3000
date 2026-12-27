@@ -2,7 +2,8 @@
 
 ## Aktueller Stand (always keep up to date)
 
-- **Fertig:** Phases 0–18 recorded; branch `phase/18-recipe-import` pushed. Phase 19 is now "Feature toggles per social group" (replaces the dropped ShopProvider phase); implementation pending (domain flags, fold rejection).
+- **Fertig:** Phases 0–18 recorded. Phase 19 is now "Feature toggles per social group" (replaces the dropped ShopProvider phase); implementation pending (domain flags, fold rejection).
+- **Fertig:** TODO Task 1 (Technik view, §8.9) on branch `todo/01-technik-view`; acceptance verified with a Playwright test (two contexts, local relay).
 - **Blocker:** `gh` auth token invalid → HTTP 401 on PR creation/make. Work continues without it (auto-continue rule, AGENTS.md §7); PRs must be opened manually.
 - **Auto-continue rule:** After each phase's update, begin the *next* phase immediately (no summary-only reply, no waiting for `gh` auth). This is mandatory per AGENTS.md §7.
 
@@ -378,3 +379,227 @@
 
 ### Open questions
 - None blocking; the transport delivery follow-ups are tracked in TODO.md.
+
+## TODO Task 1: Technik view (SPEC §8.9)
+
+### Branch `todo/01-technik-view` (pushed)
+
+### Done
+- `src/sync/liveSync.ts` now exposes the real status: peers, connection path (`RTCPeerConnection.getStats()`), last sync time **only after a real data exchange** (ops sent or received), and the signalling relay states from `getRelaySockets()` (polled every 2 s, cleared on leave). `reconnect()` clears the Trystero user identity and waits 500 ms before rejoining, and retries up to three times on `peer-connect-failed` — the previous immediate rejoin left the peers separated.
+- `src/sync/syncController.ts`: `getSyncStatus()` snapshot, new `syncNow()` (version vector exchange via `refresh()`); `subscribeSyncStatus` stays the live channel.
+- `src/features/technik/TechnikView.tsx`: live status subscription instead of local reloads. Shows peers, connection path, relay states (German labels), real last sync time, device public key, ops per type, database size (`navigator.storage.estimate()` + row count), persistent-storage state, app version (`__APP_VERSION__`) and commit hash (`__COMMIT_HASH__`, injected in `vite.config.ts`, overridable via `VITE_COMMIT_HASH`). Buttons: "Neu verbinden" → `reconnectSync()`, "Jetzt synchronisieren" → `syncNow()`, "Diagnose kopieren" → all values, no secrets.
+- Tests: `src/sync/liveSyncStatus.test.ts` (relay state mapping, initial status), `src/features/technik/TechnikView.test.tsx` (German zero/one-peer states, live updates, button wiring, diagnostics without secrets).
+
+### Playwright acceptance (SPEC §14, TODO rule)
+- `test/relay.ts`: local Nostr relay on 127.0.0.1 (REQ, EVENT, CLOSE, EOSE, stores events, filters by kinds, `since`/`until` and `#<tag>`; `limit` supported). No public relay is contacted.
+- `test/technik.spec.ts`: two separate browser contexts with the same pairing secret and the local relay set via localStorage; Chromium launched with `--disable-features=WebRtcHideLocalIpsWithMdns`. Asserts: 1 peer in both contexts, the local relay shown, a last sync time that appears after the initial exchange, **stays unchanged** after "Jetzt synchronisieren" and "Neu verbinden", and changes on B after A adds an item. Run with `npm run test:e2e`.
+- Dev dependencies added (SPEC §2/§14 already prescribe them): `@playwright/test`, `ws`, `@types/ws`. Chromium 1260 downloaded to the Playwright cache.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing `no-console` warnings), `npm test` (225 tests / 34 files pass), `npm run build` (PWA + SW generated), `npm run test:e2e` — 9 consecutive green runs.
+
+### Not verified
+- Real phone, public relays, different networks (unchanged environment limitation).
+- TURN relay path in a real network setup (the connection path label was only seen for direct/local connections).
+- GitHub Actions has no Playwright step (workflow changes need user approval per AGENTS.md).
+
+### PR
+- `gh` auth is unavailable (HTTP 401/exit 127, see blocker at top) — open manually at:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/01-technik-view
+
+## Follow-up: connected device list in the Technik view
+
+### Branch `todo/technik-peer-names` (stacked on `todo/01-technik-view`, pushed)
+
+### Done
+- `src/sync/liveSync.ts`: new `hello` room action; on peer join both sides announce `{ devicePub }`, incoming announcements are zod-validated (64-char lowercase hex) and mapped `peerId → devicePub`. `LiveSyncStatus.peerDevices` lists one entry per connected room peer (`devicePub: null` until the announcement arrives); updated on join/leave, cleared on `leave()`/reconnect. This is the interim, unsigned form of the §6.1 `hello` — Task 2 replaces it with the signed `hello {roomId, peerId, devicePub, controlHead}` and drops unauthorised peers; display-only until then.
+- `src/features/technik/TechnikView.tsx`: "Verbundene Geräte" now lists a line per device — this device first ("Dieses Gerät (abcdef01…)") — then each connected peer with its name from the folded `deviceNames`, falling back to the shortened key, or "Unbekanntes Gerät". The count includes this device, as the label states. Diagnostics contain the same list.
+- Tests: 4 new liveSync tests (hello sent on join, mapping, malformed ignored, leave cleanup, two peers distinct) and TechnikView tests for self/named/key/unknown entries and self-inclusive counting. E2E asserts each context sees the other device's shortened key in its list.
+- Gruppe screen wording: the Live-Sync card now says "Verbunden mit 1 anderen Geräten" so the count stays clearly about other devices (Technik counts including this device; both labels say which).
+- Device key display: abbreviated to 4 characters without ellipsis everywhere (Technik peer list, Geraeteschnuessel row, diagnostics, Gruppe device list), and the own entry reads 'abcd (dieses Geraet)' (key first, then the annotation).
+- Device key display: abbreviated to 4 characters without ellipsis everywhere (Technik peer list, Geräteschlüssel row, diagnostics, Gruppe device list), and the own entry reads "abcd (dieses Gerät)" (key first, then the annotation).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (229 tests pass), `npm run build` OK, `npm run test:e2e` 3/3 green.
+
+### Not verified
+- Real phone, public relays, different networks (environment limitation, unchanged).
+- The presence-dot based unification of the count (separate TODO item, "Technik view: connected peer count" bullet 3) remains open.
+
+### PR
+- `gh` auth unavailable (HTTP 401) — open manually after merging `todo/01-technik-view`:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/technik-peer-names
+
+## Design overhaul: Tailwind CSS v4 adoption (TODO item, user decision)
+
+### Branch `todo/design-tailwind` (stacked on `todo/technik-peer-names`, pushed)
+
+### Done
+- Investigation (comparison Tailwind vs CSS-only polish) presented to the user; decision: **adopt Tailwind CSS v4.3** (`tailwindcss` + `@tailwindcss/vite`, dev dependencies approved by the user).
+- `src/index.css` is now the design token layer: `@import 'tailwindcss'`, `@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *))` for the existing theme toggle, `@theme inline` mapping color tokens (`canvas`, `card`, `line`, `ink`, `ink-muted`, `primary`, `success`, `danger`, `warn`) onto `data-theme`-switched custom properties, 17 category accent colours, the `check-pop` keyframe, base styles (focus-visible ring, reduced-motion, tap highlight) and shared primitives `.btn` (with 48 px min height and variants primary/soft/ghost/danger-ghost), `.card`, `.field`, `.chip`, `.overlay`.
+- All 9 CSS module files deleted; every screen is styled with Tailwind utilities: app shell (sticky header, icon bottom nav with active pill and safe-area padding), Liste (tile cards with category accent stripe + emoji, sticky bottom add bar, empty states with emoji, Listenfilter modal, item menu bottom sheet, item detail view), Chat (bubbles, own/other), Gruppe + Live-Sync card, Join (prominent confirmation code), Technik (definition cards), Stores, Recipe import.
+- Fixed along the way: the 63 broken `var(--spacing-unit) * N` declarations are gone with the old modules; all hard-coded off-theme hex colours replaced by tokens.
+- SPEC §2 (UI stack row) and §12 (token layer note) updated; SPEC stays the source of truth.
+- Contrast check (WCAG relative luminance script): ink/canvas 17.06 (light) / 16.30 (dark), muted/card 4.76 / 5.71, white on primary button 5.17, primary link 5.17 / 5.75 — all AA or better in both themes.
+- Bundle: CSS 16 KB → 24 KB (all primitives + used utilities), JS 736 KB → 744 KB.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (229/229), `npm run build` OK, `npm run test:e2e` 2/2 green (two-context sync flow on the new UI).
+
+### Not verified
+- No real-device/visual review yet (colours, spacing and dark theme should be eyeballed on a phone); Playwright covers interaction, not pixels.
+- `MembersView` is still not rendered anywhere (pre-existing gap, tracked by the TODO audit item).
+- The `TODO.md` item stays unchecked because the file contains an uncommitted user edit that must not be touched (per AGENTS.md).
+
+### PR
+- `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/design-tailwind
+
+## Follow-up: header removed, settings tab with theme (SPEC §8.10)
+
+### Branch `todo/design-tailwind` (same branch, pushed)
+
+### Done
+- The app header (title + theme toggle) is removed; screens start directly under the navigation. The join screen renders without a header as well.
+- New tab „Mehr“ (⚙️, SPEC §8.1 bottom-bar naming) opens the new `SettingsView` titled „Einstellungen“ with the appearance control from SPEC §8.10: System / Hell / Dunkel chips (`aria-pressed`, active chip highlighted).
+- `src/lib/theme.ts`: `ThemeName` extended with `system` (new default), `resolveTheme()` maps system to the device preference; `TOGGLE_THEME` removed (unused). `ThemeProvider` applies the resolved theme to `<html>` and follows `prefers-color-scheme` changes while „System“ is selected. Stored `light`/`dark` choices of existing users keep working.
+- `theme.reducer.test.ts` rewritten for the new API (5 tests incl. resolveTheme).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (230/230), `npm run build` OK, `npm run test:e2e` green.
+
+### Not verified
+- Real-device system-theme switching (matchMedia change while the app is open).
+
+## Technik view: in-app log (TODO item, SPEC §13)
+
+### Branch `todo/technik-log` (stacked on `todo/design-tailwind`, pushed)
+
+### Done
+- `src/lib/createLogger.ts` now buffers every call in a bounded in-memory ring buffer (cap 200) as `{ timestampMs, level, namespace, message }`; console output is unchanged (still level-filtered by `setMinimumLogLevel`). New exports: `getLogEntries()` (newest first) and `subscribeToLogEntries(listener)`.
+- Technik view: new „Log“ section as a `<details>` collapsed by default (same pattern as „Verlauf“, §8.5) with the entry count in the summary, a level threshold filter (Alle Stufen / Ab Info / Ab Warnung / Nur Fehler), newest-first rows with time (HH:MM:SS.mmm), text+colour level badge, namespace and message, live updates via the subscription, and a „Log kopieren“ button reusing the „Diagnose kopieren“ pattern (`buildLogCopy`, `formatLogTime` exported for tests).
+- Secrets: the on-screen log renders exactly what the console gets, so the §13 rule (no keys, invite links, message text, coordinates) holds by construction; a test plants a pair secret in localStorage and asserts it never appears in the copy output.
+- Tests: 7 logger tests (console unchanged incl. minimum level, buffer fields, debug buffered even when console-filtered, newest first, cap 200, subscription) and 5 Technik view tests (collapsed by default, newest first after expanding, level filter, copy without secrets, copy format).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (242/242), `npm run build` OK, `npm run test:e2e` green.
+
+### Not verified
+- Visual behaviour on a real phone (the log section is scrollable, max height 18rem).
+
+## TODO Task 2: control chain drives sync (SPEC §5, §6.1, §7)
+
+### Branch `todo/task2-control-sync` (stacked on `todo/technik-log`, pushed)
+
+### Done
+- **One group context** (`src/sync/groupContext.ts`): the group id is the genesis event id of the control chain; the epoch key is stored **per group** (`epoch-key:<groupId>`, `src/crypto/groupKeys.ts`); `loadGroupContext` derives payloadKey, roomPassword, roomId and mailboxTopic with `deriveGroupKeyDerivations`. `ensureGroupContext` bootstraps a genesis only on a device without a group and **never while a join flow is open** (`join-pending` marker set by the join screen) — a joining device no longer creates its own chain.
+- **Per-group storage**: ops are filtered by the group id inside the op body (`getOpsByGroup`, `opGroupId`); the list store receives the group id from the context; `foldOps` now gets the **control state** (`LocalListStoreOptions.getControlState`), so permissions are enforced when folding, and `liveSync` checks `canApplyOp` before accepting incoming ops.
+- **Live sync (§6.1)**: on peer join a **signed `hello`** (kind 9902, Nostr event) is sent; peers are only answered after verification (signature, room id, **authorised device key from the control chain**); then both sides exchange their control chains (`ctrl`), their active invite secrets (`invites`) and version vectors (`vv`); ops flow only between verified peers. Unauthorised devices receive nothing.
+- **Join flow (§7) over the network**: the join link now carries a random **invite secret** (`{groupId, secret, kind, expiresAt}`) — never the epoch key; `invite.create` stores `inviteId = hash(secret)`. `src/sync/inviteRoom.ts` runs a Trystero room per invite secret (room id/password from the secret, requests AES-GCM-encrypted with an HKDF key): the joiner sends the join request (with heartbeat) and receives the **NIP-44-encrypted welcome** (control chain + epoch key) in the same room; the inviter approves manually after checking the 4-character code (computed from the joiner key on both sides). Invite secrets are shared with members over the main room, so approval can happen on any member device, later. `joinQueue.ts` is deleted; re-approval is idempotent (already-known devices only get the welcome again).
+- **Temporary pairing removed**: `pairSecret`, `consumePairFragment`, `pairLink`, the pairing QR UI and `derivePairingContext` are gone; live sync starts when a group context exists and restarts via the control-chain liveQuery when one appears.
+- **Legacy data**: a Gruppe banner lists pre-group data and deletes it only after the user clicks „Alte Daten löschen“; the join flow asks via `window.confirm` before replacing conflicting local data.
+- Fixes found by the acceptance test: the invite rooms now honour the configured relays (they previously contacted **public relays** — rate-limit warnings in the test run), and a rejected store-open (during a join) is no longer cached forever in `useLocalList`.
+
+### Done-when (Playwright, `test/group-join.spec.ts`, three contexts + local relay)
+- A bootstraps the group, adds an item, creates the invite; B joins via the link, A confirms; B receives the welcome and then the history („Milch“ visible on B). A third context C using the same link stays pending and receives nothing. `test/technik.spec.ts` was re-based on the same join flow and still asserts the §8.9 values — both specs green twice in a row.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (248/248, 36 files — new tests for group context bootstrap, join flow over network messages, invite room transport, signed hello/authorisation gating, per-group ops), `npm run build` OK, e2e 2/2 twice.
+
+### Not verified
+- Real phone, public relays, different networks; TURN path. Invite expiry/`maxUses` enforcement beyond the expiry check (multi-use accounting is Task 4). Mailbox transport still uses the same derivations but is not wired end-to-end (Task 3).
+- The `joinFlow.test.ts` exercises the flow with the queue as the transport stand-in; the real room transport is covered by the Playwright test.
+
+### PR
+- `gh` auth unavailable (HTTP 401) — open manually after merging the stacked branches:
+  https://github.com/debuglevel/Einkaufszettel3000/pull/new/todo/task2-control-sync
+
+## TODO Task 3: Nostr mailbox (SPEC §6.2)
+
+### Branch `todo/task3-mailbox` (stacked on `todo/task2-control-sync`, pushed)
+
+### Done
+- `src/sync/mailbox.ts` rewritten as a real transport around `SimplePool` (nostr-tools/pool): kind 30078 events are **published** and **subscribed**; the old sign-and-discard stub is gone.
+- **Chunks**: each chunk is a complete JSON document `{control?: SignedEvent[], ops: SignedEvent[]}` of at most 24 KB plaintext (the byte-wise splitter that could cut UTF-8 and JSON in half is replaced by an entry-wise packer); chunks are keyed by (outer author, `d` tag) and replaceable — the reader keeps the newest per pair.
+- **Content**: whole signed events are published (ops **and** control entries), not `op.content` strings; the reader verifies outer and inner signatures and zod-validates everything.
+- **Expiration** tag is Unix seconds as a string (NIP-40), 90 days.
+- **Outer key**: random per device and epoch (`src/crypto/mailboxKey.ts`, meta `mailbox-key:<groupId>`), so relays cannot link groups.
+- **Publishing**: all of this device's own ops are read from the database (debounce argument dropped), debounced 5 s, flushed on `visibilitychange` hidden and on foreground, republished when the last publish is older than 7 days. Ops count as **sent only after a relay accepted the chunk** (`Promise.any` over the per-relay publications) — that confirmation feeds the chat "noch nicht gesendet" state.
+- **Reading**: on start (`querySync`), on foreground, on reconnect (restart) and by subscription while open; control entries are merged before the ops; both are validated (`validateOp`) and permission-checked (`canApplyOp`) before they are stored.
+- **Coordinator**: `syncEngine.ts` and its tests are **removed**; `syncController` now coordinates both transports (live sync + mailbox) over the one group context.
+- **Relay check script** (`scripts/check-relays.mjs`, `npm run check:relays`): publishes a short-lived kind-30078 test event per relay and reads it back. Result of the run on 2026-12-26: **nos.lol, relay.primal.net and nostr.mom accept and return kind 30078**; relay.damus.io (connection failure) and relay.nostr.band (timeout) were unreachable, nostr.wine is restricted (sign-up required). The mailbox defaults to damus.io, nos.lol, primal.net and nostr.mom per SPEC §6.2.
+- Fix found by the acceptance test: ops published while **no peer was verified** were marked as broadcast but never sent (they only reached peers through the mailbox); live sync now buffers them and flushes on the next verified hello.
+
+### Done-when (Playwright, `test/mailbox.spec.ts`, local relay)
+- Setup via the Task 2 flow (A invites, B joins), B closes the page, A adds „Butter“, A closes; B reopens and receives „Butter“ from the mailbox alone. Green; the full e2e suite (3 specs) passed twice.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (240/240, 35 files), `npm run build` OK.
+
+### Not verified
+- Real phone and real public relays end-to-end (the relay check script covers single-relay publish/read only); multi-device mailbox timing on slow networks.
+
+## UI text and layout fixes (user feedback, TODO section)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- Joiner pending screen: the doubled „Warte auf Bestätigung“ text is replaced by „Jemand aus der Gruppe muss dich unter „Gruppe“ bestätigen. Zeige ihm den folgenden Code, damit er weiß, dass wirklich du es bist:“ followed by the large code (SPEC §7 updated accordingly).
+- Approver request rows: „Ein Gerät namens „…“ möchte beitreten. Lass dir von der Person ihren Bestätigungs-Code zeigen; er sollte wie folgt sein: <code>. Wenn nicht, handelt es sich um jemand anderen!“ (same structure for person requests with the member name).
+- Join success: „Du bist der Gruppe „Einkaufsgruppe“ beigetreten.“ in one heading (no second line).
+- Sub-headings (Mitglieder/Gruppe name, Einladungen, Beitrittsgesuche, Live-Sync, Erscheinungsbild) are no longer rendered uppercase.
+- Invite button label: „ein weiteres Gerät von mir hinzufügen“; card label „Teilen“ → „Einladungen“.
+- Mitglieder devices list marks the current device as „3818 (dieses Gerät)“ (useGroup exposes ownDevicePub).
+- „Beitritt bestätigt.“ and „Beitrittsgesuch abgelehnt.“ are rendered inside the Beitrittsgesuche card (status messages split into invite/join/general).
+- A reload stays on the same tab (`loadLastTab`/`saveLastTab` in settings, channel-prefixed key).
+- Technik: „Geräteschlüssel“ → „Geräte-ID“ (public identifier), „Relais“ → „Relays“, relay values right-aligned, and a stronger separator above „App-Version“.
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (240/240), `npm run build` OK, full Playwright suite (3 specs) passed twice. Also fixed the test infrastructure flake: Playwright traces are disabled (the WSL /mnt/c filesystem dropped trace files mid-run) and stale dev servers are killed before runs.
+
+### Not verified
+- Visual review on a real phone.
+
+## Activity log with human-readable lines (user feedback)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- `src/domain/opDescriptions.ts` (pure): German activity sentences per op/control type — item added/renamed/checked/unchecked/deleted/restored, list created, chat message sent **without text** (§13), member/device joins, group rename, removals, invites, owner/role changes, genesis. Unknown types return null. Item names for check/delete come from a resolver.
+- `src/sync/activityLogger.ts`: actor resolution (member name → device name → shortened device key), item/device name learning, watermark sets so the first snapshot after app start is absorbed silently (a reload never replays history) and each op/entry is logged exactly once across both transports. Join requests arriving on the invite room are logged („Beitrittsanfrage von Gerät „…“ erhalten“).
+- `syncController` feeds the logger from the ops and control liveQueries (own actions and remote ops alike) and seeds it once per sync start from a fold.
+- Transport plumbing demoted to debug: mailbox „chunk accepted by a relay“ / „received N control entries and N ops“; liveSync „sync finished: N new ops received“ stays info per §13.
+- Tests: 13 new (op/control descriptions incl. chat-without-text and unknown types; logger watermark, dedupe, actor fallbacks, join request).
+- Acceptance check in the e2e: the Technik log shows „… hat „Butter“ hinzugefügt“ after a real sync (asserted in `test/technik.spec.ts`).
+- Bug found on the way: live sync re-broadcast ops that arrived via the mailbox back into the room (echo) and marked its own last-sync time without a real exchange — `publish()` now sends **own ops only** (SPEC §6.2), and the Technik test uses a real exchange (B adds an item after joining).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (253/253, 37 files), `npm run build` OK, full Playwright suite 3/3 twice.
+
+### Not verified
+- Real phone; log readability with many devices (name collisions).
+
+## Various fixes (user feedback TODO section)
+
+### Branch `todo/task3-mailbox` (same branch, pushed)
+
+### Done
+- New-list input no longer disappears on the first character (it looked like an auto-submit); it always stays editable until „Neue Liste anlegen“.
+- Default tap action is now „Details öffnen“; the switcher moved from the list header into the Einstellungen tab („Verhalten“ card, applies immediately via the settings event).
+- Gruppe view shows the member/device tree: „Anna (7e3d)“ with the member's devices indented as „Smartphone (3de5)“, the own member marked „(dieser Nutzer)“, the own device „(dieses Gerät)“. Own member and own device rows offer an inline rename (profile.set / device.rename ops).
+- Button design: „Neu verbinden“ and „ein weiteres Gerät von mir hinzufügen“ are secondary (outlined); „Jemanden einladen“ is primary; all ghost buttons were replaced by secondary styles (new `.btn-secondary`, `.btn-secondary-danger`), the ghost styles are removed.
+- Technik: „Commit“ → „git-Commit“ (view + diagnostics).
+- Chat: WhatsApp-style messages — avatar outside the bubble (left, right for own messages), person top-left and device top-right inside the bubble, time bottom-right, and centred date-change bubbles (Heute/Gestern/date). The chat view model carries the author's device name now.
+- TURN form has sample placeholders (openrelay.metered.ca / openrelayproject).
+- „Stk“ is displayed as „Stück“ everywhere (stored unit values unchanged).
+- The overview shows the „noch zu kaufen“ amount (quantity minus „noch zuhause“) instead of the raw Menge.
+- Detail view: Menge, Notiz, Liste and Kategorie are editable (new `item.update`-based store methods `updateItemDetails`, `renameDevice`, `setProfileName`).
+- „Stores“ → „Läden“ (navigation and view).
+- „Artikel hinzufügen“ is placed above the whole overview as its own separated card.
+- Sort options: Name A–Z, Name Z–A, Am neuesten, Am ältesten, Kategorie A–Z, Kategorie Z–A (plus Manuell).
+
+### Verified
+- `npm run typecheck` (0 errors), `npm run lint` (0 errors; 4 pre-existing warnings), `npm test` (254/254, 37 files), `npm run build` OK, Playwright suite green (group-join re-run after the last change; full suite 3/3 before it).
+
+### Not verified
+- Real phone; long chat histories with many date changes.

@@ -1,27 +1,11 @@
-import type { SignedOp } from '../domain/types'
-
 /**
- * Connection state of one transport (SPEC §3, §8.9).
- */
-export type TransportState = 'disconnected' | 'connecting' | 'connected'
-
-export interface TransportStatus {
-  state: TransportState
-  /** Wall-clock ms of the last successfully ingested batch; null when never synced. */
-  lastSyncAt: number | null
-}
-
-/**
- * Everything a transport needs to reach the group (SPEC §6).
- * In Phases 3–9 the fields are derived from the temporary pairing secret
- * (SPEC §15 "Temporary pairing"); from Phase 10 on they come from the
- * control chain and the current epoch key.
+ * Everything a transport needs to reach the group (SPEC §6): every field is
+ * derived from the group's current epoch key with `deriveGroupKeyDerivations`
+ * (TODO Task 2); the temporary pairing secret is gone.
  */
 export interface GroupContext {
-  /** SHA-256 of the pairing secret (temporary) or the genesis event id (later). */
+  /** Genesis event id of the control chain (SPEC §5.2, TODO Task 2). */
   groupId: string
-  /** Derivation secret for HKDF: the pairing secret in Phases 3–9. */
-  derivationSecret: string
   /** Trystero room id (HKDF-derived). */
   roomId: string
   /** Trystero room password (HKDF-derived). */
@@ -36,17 +20,4 @@ export interface GroupContext {
   turnConfig?: { url: string; user: string; password: string }
   /** Nostr signalling relay URLs for Trystero. */
   relayUrls: string[]
-}
-
-/**
- * Transport contract (SPEC §3). A later database backend is just another
- * implementation of this interface.
- */
-export interface SyncTransport {
-  readonly name: string
-  start(groupContext: GroupContext): Promise<void>
-  stop(): Promise<void>
-  publish(ops: SignedOp[]): Promise<void>
-  onReceive(handler: (ops: SignedOp[]) => void): () => void
-  status(): TransportStatus
 }

@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import styles from './localList.module.css'
 import { useLocalList } from './useLocalList'
-import { selectList, selectOpenItems } from '../../domain/selectors'
+import { selectList, selectOpenItems, selectCheckedItems } from '../../domain/selectors'
 import { sortItems } from '../../domain/sort'
 import type { SortMode } from '../../domain/sort'
 import { searchItems } from '../../domain/search'
 import { tagFilter, CROSS_TAGS } from '../../domain/tagFilters'
 import { visibleListIds, toggleListId, type ListSelection } from '../../domain/listFilter'
+import { toBuyQuantity } from '../../domain/quantity'
+import { parseHlc } from '../../domain/hlc'
+import { chatTimeAgoLabel } from '../../domain/selectors'
+import type { ItemState } from '../../domain/fold'
 import { parseItemInput } from '../../lib/parseInput'
-import { loadTapBehaviour, saveTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
+import { loadTapBehaviour, loadListFilter, saveListFilter } from '../../lib/settings'
 import { targetListKey } from '../../lib/settings'
 import type { TapBehaviour } from '../../lib/settings'
 import ListTile from './ListTile'
@@ -16,6 +19,13 @@ import ItemMenu from './ItemMenu'
 import type { ItemMenuAction } from './ItemMenu'
 import ItemDetailView from './ItemDetailView'
 import type { ItemHistoryEntry } from '../../domain/itemHistory'
+
+/** Relative time since the item was checked ("vor 2 Std."), empty when unknown. */
+function checkedAgoLabel(item: ItemState): string {
+  if (item.doneHlc === null) return ''
+  const parsed = parseHlc(item.doneHlc)
+  return parsed === null ? '' : chatTimeAgoLabel(parsed.wallMs, Date.now())
+}
 
 export default function LocalListView() {
   const {
@@ -26,6 +36,7 @@ export default function LocalListView() {
     checkItem,
     undoCheckItem,
     deleteItem,
+    updateItemDetails,
     setAtHome,
     createList,
     getItemHistory,
@@ -36,7 +47,7 @@ export default function LocalListView() {
   const [menuItemId, setMenuItemId] = useState<string | null>(null)
   const [detailItemId, setDetailItemId] = useState<string | null>(null)
   const [detailHistory, setDetailHistory] = useState<ItemHistoryEntry[]>([])
-  const [sortMode, setSortMode] = useState<SortMode>('category')
+  const [sortMode, setSortMode] = useState<SortMode>('category-asc')
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTags, setActiveTags] = useState<string[]>([])
   const [listSelection, setListSelection] = useState<ListSelection>('all')
@@ -134,12 +145,6 @@ export default function LocalListView() {
     [menuItemId, openDetail, handleCheck, deleteItem],
   )
 
-  const toggleTapBehaviour = useCallback(() => {
-    const next: TapBehaviour = tapBehaviour === 'check' ? 'details' : 'check'
-    setTapBehaviour(next)
-    saveTapBehaviour(next)
-  }, [tapBehaviour])
-
   const handleListToggle = useCallback(
     (listId: string) => {
       if (state === null) {
@@ -162,26 +167,26 @@ export default function LocalListView() {
     await createList(name)
   }, [newListName, createList])
 
-
   if (loading) {
-    return <p className={styles.loading}>Lädt…</p>
+    return <p className="py-8 text-center text-ink-muted">Lädt…</p>
   }
   if (error !== null) {
-    return <p className={styles.error}>{error}</p>
+    return <p className="py-8 text-center font-semibold text-danger">{error}</p>
   }
   if (state === null) {
-    return <p className={styles.empty}>Keine Daten.</p>
+    return <p className="py-8 text-center text-ink-muted">Keine Daten.</p>
   }
 
   const list = selectList(state, 'default-list')
   const listIds = Object.keys(state.lists).filter((id) => state.lists[id]?.deleted === false)
   const visibleLists = visibleListIds(listIds, listSelection)
   const items = visibleLists.flatMap((id) => selectOpenItems(state, id))
+  const checkedItems = visibleLists.flatMap((id) => selectCheckedItems(state, id))
 
   const searchResultIds = searchQuery.trim() !== ''
     ? new Set(searchItems(state, searchQuery, 'default-list').map((entry) => entry.itemId))
     : null
-  const visibleItems = items.filter((item) => {
+  const matchesViewFilters = (item: ItemState): boolean => {
     if (searchResultIds !== null && !searchResultIds.has(item.itemId)) {
       return false
     }
@@ -189,77 +194,76 @@ export default function LocalListView() {
       return false
     }
     return true
-  })
+  }
+  const visibleItems = items.filter(matchesViewFilters)
+  const visibleCheckedItems = checkedItems.filter(matchesViewFilters)
   const displayedItems = sortMode === 'manual' ? visibleItems : sortItems(visibleItems, sortMode)
   const menuItem = menuItemId !== null ? state.items[menuItemId] : undefined
   const detailItem = detailItemId !== null ? state.items[detailItemId] : undefined
   return (
-    <div className={styles.root}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Einkaufszettel</h1>
-        <button
-          type="button"
-          className={styles.tapToggle}
-          onClick={toggleTapBehaviour}
-          aria-label={`Tippen: ${tapBehaviour === 'check' ? 'Abhaken' : 'Details'}`}
-        >
-          Tippen: {tapBehaviour === 'check' ? 'Abhaken' : 'Details'}
-        </button>
-        <button
-          type="button"
-          className={styles.tapToggle}
-          onClick={() => setListFilterOpen((previous) => !previous)}
-          aria-label="Listenfilter öffnen"
-        >
-          Listen
-        </button>
+    <div className="flex flex-col gap-4">
+      <header className="flex items-center gap-2">
+        <h1 className="text-lg font-bold">Einkaufszettel</h1>
+        <div className="ml-auto flex gap-1">
+          <button
+            type="button"
+            className="inline-flex min-h-12 items-center rounded-xl px-3 text-sm font-semibold text-ink-muted transition-colors hover:bg-primary-soft hover:text-ink"
+            onClick={() => setListFilterOpen((previous) => !previous)}
+            aria-label="Listenfilter öffnen"
+          >
+            Listen
+          </button>
+        </div>
       </header>
+
       <form
-        className={styles.addForm}
+        className="card p-3"
         onSubmit={(event) => {
           event.preventDefault()
           void handleAdd()
         }}
       >
-        <input
-          className={styles.input}
-          value={newItemName}
-          onChange={(event) => setNewItemName(event.target.value)}
-          placeholder="Artikel hinzufügen"
-          aria-label="Artikel hinzufügen"
-        />
-        <select
-          className={styles.sortSelect}
-          value={targetListId}
-          onChange={(event) => setTargetListId(event.target.value)}
-          aria-label="Ziel-Liste"
-        >
-          {listIds.map((listId) => (
-            <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
-          ))}
-        </select>
-        <button type="submit" className={styles.addButton}>
-          Hinzufügen
-        </button>
+        <div className="flex gap-2">
+          <input
+            className="field flex-1"
+            value={newItemName}
+            onChange={(event) => setNewItemName(event.target.value)}
+            placeholder="Artikel hinzufügen"
+            aria-label="Artikel hinzufügen"
+          />
+          <select
+            className="field w-auto max-w-28"
+            value={targetListId}
+            onChange={(event) => setTargetListId(event.target.value)}
+            aria-label="Ziel-Liste"
+          >
+            {listIds.map((listId) => (
+              <option key={listId} value={listId}>{state.lists[listId]?.name ?? listId}</option>
+            ))}
+          </select>
+          <button type="submit" className="btn btn-primary shrink-0">
+            Hinzufügen
+          </button>
+        </div>
       </form>
-      {list === null || items.length === 0 ? <p className={styles.empty}>Die Liste ist leer.</p> : null}
-      {list !== null && items.length > 0 && displayedItems.length === 0 ? (
-        <p className={styles.empty}>Keine Treffer.</p>
-      ) : null}
-      <div className={styles.filterBar}>
+
+      <div className="flex flex-wrap items-center gap-2">
         <select
-          className={styles.sortSelect}
+          className="field w-auto"
           value={sortMode}
           onChange={(event) => setSortMode(event.target.value as SortMode)}
           aria-label="Sortierung"
         >
-          <option value="category">Kategorie</option>
-          <option value="A-Z">A–Z</option>
-          <option value="recently-added">Zuletzt hinzugefügt</option>
+          <option value="name-asc">Name A–Z</option>
+          <option value="name-desc">Name Z–A</option>
+          <option value="newest">Am neuesten</option>
+          <option value="oldest">Am ältesten</option>
+          <option value="category-asc">Kategorie A–Z</option>
+          <option value="category-desc">Kategorie Z–A</option>
           <option value="manual">Manuell</option>
         </select>
         <input
-          className={styles.searchInput}
+          className="field min-w-40 flex-1"
           type="search"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
@@ -270,7 +274,7 @@ export default function LocalListView() {
           <button
             key={tag}
             type="button"
-            className={activeTags.includes(tag) ? styles.tagChipActive : styles.tagChip}
+            className={activeTags.includes(tag) ? 'chip chip-active' : 'chip'}
             aria-pressed={activeTags.includes(tag)}
             onClick={() =>
               setActiveTags((previous) =>
@@ -282,58 +286,31 @@ export default function LocalListView() {
           </button>
         ))}
       </div>
-      {listFilterOpen ? (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0,0,0,0.5)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 20,
-        }}>
-          <div style={{background: '#fff', padding: '20px', borderRadius: '8px', textAlign: 'center', maxWidth: '350px'}}>
-            <h4 style={{margin: '0 0 12px 0'}}>Listenfilter</h4>
-            {listIds.length === 0 ? (
-              <p style={{margin: '8px 0'}}>Keine Listen vorhanden.</p>
-            ) : (
-              <div>
-                {listIds.map((listId) => (
-                  <label key={listId} style={{display: 'block', margin: '6px 0'}}>
-                    <input
-                      type="checkbox"
-                      checked={visibleListIds([listId], listSelection).length > 0}
-                      onChange={() => handleListToggle(listId)}
-                      style={{marginRight: '6px'}}
-                    />{state.lists[listId]?.name ?? listId}
-                  </label>
-                ))}
-              </div>
-            )}
-            <button style={{marginRight: '8px'}} onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
-            <button style={{marginLeft: '8px'}} onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
-            {newListName ? null : (
-              <input
-                type="text"
-                value={newListName}
-                onChange={(e) => setNewListName(e.target.value)}
-                placeholder="Neue Liste"
-                style={{width: '100%', margin: '8px 0', padding: '4px'}}
-              />
-            )}
-            <button onClick={() => handleCreateList()} style={{marginTop: '8px'}}>Neue Liste anlegen</button>
-            <button style={{marginTop: '8px'}} onClick={() => setListFilterOpen(false)}>Schließen</button>
-          </div>
+
+      {list === null || (items.length === 0 && checkedItems.length === 0) ? (
+        <div className="card p-8 text-center">
+          <p aria-hidden="true" className="text-4xl">🛒</p>
+          <p className="mt-2 font-semibold">Die Liste ist leer.</p>
+          <p className="text-sm text-ink-muted">Füge oben deinen ersten Artikel hinzu.</p>
         </div>
       ) : null}
-      <ul className={styles.tiles}>
+      {list !== null && items.length > 0 && displayedItems.length === 0 ? (
+        <div className="card p-8 text-center">
+          <p aria-hidden="true" className="text-4xl">🔍</p>
+          <p className="mt-2 font-semibold">Keine Treffer.</p>
+          <p className="text-sm text-ink-muted">Suche oder Filter anpassen.</p>
+        </div>
+      ) : null}
+
+      <ul className="grid gap-3 sm:grid-cols-2">
         {displayedItems.map((item) => (
           <ListTile
             key={item.itemId}
             itemId={item.itemId}
             name={item.name}
-            qtyAmount={item.qty.amount}
-            qtyUnit={item.qty.unit}
+            qtyAmount={toBuyQuantity(item.qty, item.atHome).amount}
+            qtyUnit={toBuyQuantity(item.qty, item.atHome).unit}
+            categoryId={item.categoryId}
             onTapCheck={tapBehaviour === 'check'}
             onCheck={(itemId) => void handleCheck(itemId)}
             onOpenDetail={(itemId) => void openDetail(itemId)}
@@ -341,11 +318,43 @@ export default function LocalListView() {
           />
         ))}
       </ul>
+
+
+      {visibleCheckedItems.length > 0 ? (
+        <section className="card p-3" aria-label="Abgehakte Artikel">
+          <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink-muted">
+            Abgehakt
+            <span className="font-normal">({visibleCheckedItems.length})</span>
+          </h2>
+          <ul className="mt-1 divide-y divide-line">
+            {visibleCheckedItems.map((item) => (
+              <li key={item.itemId} className="flex items-center gap-2 py-2">
+                <span className="min-w-0 flex-1 truncate text-sm text-ink-muted line-through">{item.name}</span>
+                <span className="shrink-0 text-xs text-ink-muted">{checkedAgoLabel(item)}</span>
+                <button
+                  type="button"
+                  className="btn btn-secondary min-h-10 shrink-0 px-3 text-sm"
+                  onClick={() => void undoCheckItem(item.itemId)}
+                  aria-label={`Rückgängig: ${item.name}`}
+                >
+                  Rückgängig
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {undoItemId !== null ? (
-        <div className={styles.snackbar}>
-          Abgehakt. <button type="button" className={styles.undoButton} onClick={handleUndo}>Rückgängig</button>
+        <div
+          className="animate-check fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center justify-between rounded-xl border border-warn bg-card px-4 py-3 font-semibold shadow-lg"
+          role="status"
+        >
+          <span>Abgehakt.</span>
+          <button type="button" className="btn btn-secondary min-h-10 px-3 text-sm" onClick={handleUndo}>Rückgängig</button>
         </div>
       ) : null}
+
       {menuItem !== undefined ? (
         <ItemMenu
           itemName={menuItem.name}
@@ -355,6 +364,7 @@ export default function LocalListView() {
       ) : null}
       {detailItem !== undefined ? (
         <ItemDetailView
+          key={detailItem.itemId}
           item={{
             itemId: detailItem.itemId,
             name: detailItem.name,
@@ -364,13 +374,57 @@ export default function LocalListView() {
             listId: detailItem.listId,
             categoryId: detailItem.categoryId,
           }}
+          lists={listIds.map((id) => ({ listId: id, name: state.lists[id]?.name ?? id }))}
+          onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}
           history={detailHistory}
           onClose={closeDetail}
-          onCheck={() => void handleCheck(detailItem.itemId)}
+          onCheck={() => {
+            // Buying the item returns to the overview; undo stays available there for recent purchases.
+            void handleCheck(detailItem.itemId)
+            closeDetail()
+          }}
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}
         />
       ) : null}
-      <p className={styles.hint}>Lokal gespeichert – funktioniert auch offline.</p>
+
+      {listFilterOpen ? (
+        <div className="overlay items-center p-4">
+          <div className="card w-full max-w-sm p-4 text-center">
+            <h4 className="mb-3 text-base font-bold">Listenfilter</h4>
+            <div className="mb-3 flex justify-center gap-2">
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('all'); saveListFilter('all') }}>Alle</button>
+              <button type="button" className="btn btn-secondary flex-1" onClick={() => { setListSelection('none'); saveListFilter('none') }}>Keine</button>
+            </div>
+            {listIds.length === 0 ? (
+              <p className="my-2 text-sm text-ink-muted">Keine Listen vorhanden.</p>
+            ) : (
+              <div className="text-left">
+                {listIds.map((listId) => (
+                  <label key={listId} className="flex items-center gap-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-primary"
+                      checked={visibleListIds([listId], listSelection).length > 0}
+                      onChange={() => handleListToggle(listId)}
+                    />{state.lists[listId]?.name ?? listId}
+                  </label>
+                ))}
+              </div>
+            )}
+            <input
+              type="text"
+              className="field mt-2"
+              value={newListName}
+              onChange={(event) => setNewListName(event.target.value)}
+              placeholder="Neue Liste"
+            />
+            <button type="button" className="btn btn-primary mt-2 w-full" onClick={() => void handleCreateList()}>Neue Liste anlegen</button>
+            <button type="button" className="btn btn-secondary mt-1 w-full" onClick={() => setListFilterOpen(false)}>Schließen</button>
+          </div>
+        </div>
+      ) : null}
+
+      <p className="mt-auto pb-2 text-center text-xs text-ink-muted">Lokal gespeichert – funktioniert auch offline.</p>
     </div>
   )
 }

@@ -1,9 +1,27 @@
+import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+const packageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
+
+function gitCommitHash(): string {
+  try {
+    return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim()
+  } catch {
+    return 'unbekannt'
+  }
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(packageJson.version),
+    __COMMIT_HASH__: JSON.stringify(process.env.VITE_COMMIT_HASH ?? gitCommitHash()),
+  },
   plugins: [
+    tailwindcss(),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -39,5 +57,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Playwright tests live in test/ and are not run by Vitest.
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

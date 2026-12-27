@@ -10,6 +10,7 @@ export interface OpsRepository {
   putOp(op: SignedOp): Promise<void>
   bulkPutOps(ops: SignedOp[]): Promise<void>
   clearOps(): Promise<void>
+  deleteOp(opId: string): Promise<void>
 }
 
 export function createOpsRepository(database: AppDatabase): OpsRepository {
@@ -23,6 +24,9 @@ export function createOpsRepository(database: AppDatabase): OpsRepository {
     },
     clearOps: async () => {
       await database.ops.clear()
+    },
+    deleteOp: async (opId) => {
+      await database.ops.delete(opId)
     },
   }
 }

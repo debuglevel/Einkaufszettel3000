@@ -4,6 +4,7 @@ import { formatHlc } from './hlc'
 import {
   selectList,
   selectOpenItems,
+  selectCheckedItems,
   selectRecentlyCheckedItems,
   selectChatMessages,
   selectLastChatMessageHlc,
@@ -71,6 +72,26 @@ describe('selectOpenItems', () => {
 })
 
 
+describe('selectCheckedItems', () => {
+  it('returns all checked items of a list, most recently checked first, excluding deleted and other lists', () => {
+    const device = createTestDevice()
+    const ops = [
+      makeListCreateOp(device, 1, 0, 'list-1', 'Einkauf'),
+      makeListCreateOp(device, 2, 1, 'list-2', 'Andere'),
+      makeItemCreateOp(device, 3, 2, 'item-1', 'list-1', 'Milch'),
+      makeItemCreateOp(device, 4, 3, 'item-2', 'list-1', 'Kaese'),
+      makeItemCreateOp(device, 5, 4, 'item-3', 'list-1', 'Brot'),
+      makeItemCreateOp(device, 6, 5, 'item-4', 'list-2', 'Andere Artikel'),
+      // Milch is checked first, Kaese later: newest first puts Kaese before Milch.
+      makeItemCheckOp(device, 7, 6, 'item-1'),
+      makeItemCheckOp(device, 8, 7, 'item-2'),
+      makeItemCheckOp(device, 9, 8, 'item-4'),
+    ]
+    const state = foldOps(ops, TEST_GROUP_ID, TEST_NOW_MS).state
+    expect(selectCheckedItems(state, 'list-1').map((item) => item.name)).toEqual(['Kaese', 'Milch'])
+  })
+})
+
 describe('selectChatMessages', () => {
   it('returns an empty array when there are no chat messages', () => {
     const state = foldOps([], TEST_GROUP_ID, TEST_NOW_MS).state
@@ -95,6 +116,31 @@ describe('selectChatMessages', () => {
       ['msg-1', 'Bob', bob.devicePub],
       ['msg-2', 'Unbekannt', alice.devicePub],
     ])
+  })
+
+  it('resolves the profile name via the device-to-member mapping (chat label "Name (Gerät)")', () => {
+    const bob = createTestDevice()
+    const renameDevice = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 1, hlc: formatHlc(TEST_WALL_MS, 0, bob.devicePub), type: 'device.rename', payload: { devicePub: bob.devicePub, name: 'Bobs Handy' } },
+      bob,
+    )
+    const setProfile = signTestOp(
+      { groupId: TEST_GROUP_ID, seq: 2, hlc: formatHlc(TEST_WALL_MS, 1, bob.devicePub), type: 'profile.set', payload: { memberId: 'member-bob', name: 'Bobby' } },
+      bob,
+    )
+    const message = makeChatMessageOp(bob, 2, 0, 'msg-1', 'Hallo!')
+    const state = foldOps([renameDevice, setProfile, message], TEST_GROUP_ID, TEST_NOW_MS).state
+
+    // Without the control-chain mapping the profile cannot be reached: the device name is the fallback.
+    const withoutMap = selectChatMessages(state)
+    expect(withoutMap[0]!.authorProfileName).toBeNull()
+    expect(withoutMap[0]!.authorName).toBe('Bobs Handy')
+
+    // With the mapping the person name wins and stays available for the "Name (Gerät)" label.
+    const withMap = selectChatMessages(state, { [bob.devicePub]: 'member-bob' })
+    expect(withMap[0]!.authorProfileName).toBe('Bobby')
+    expect(withMap[0]!.authorName).toBe('Bobby')
+    expect(withMap[0]!.authorDeviceName).toBe('Bobs Handy')
   })
 
   it('keeps chronological order by HLC (oldest first)', () => {

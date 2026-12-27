@@ -2,11 +2,11 @@
 /**
  * "Weiteres Gerät hinzufügen" join flow helpers (SPEC §7).
  *
- * Join link: `<appUrl>#/join/<base64url({groupId, epochKey, kind: 'device'|'person', expiresAt})>`
- * It never contains the group key except in the temporary-invitation case; for the
- * device-join path the epoch key is the derivation secret used by the joiner to find
- * the room before approval. After approval the approver sends a NIP-44-encrypted
- * welcome with the control chain and current epoch key (SPEC §7.4).
+ * Join link: `<appUrl>#/join/<base64url({groupId, secret, kind: 'device'|'person', expiresAt})>`.
+ * It never contains the group or epoch key (§7): the random `secret` only
+ * derives the invite room and the join-request encryption. After manual
+ * confirmation the approver sends a NIP-44-encrypted welcome with the control
+ * chain and the current epoch key (SPEC §7.4).
  */
 
 import { z } from 'zod'
@@ -14,7 +14,8 @@ import { getConversationKey, encrypt, decrypt } from 'nostr-tools/nip44'
 
 const joinPayloadSchema = z.object({
   groupId: z.string().regex(/^[0-9a-f]{64}$/),
-  epochKey: z.string().regex(/^[0-9a-f]{64}$/),
+  /** Random invite secret; derives the invite room and request encryption only. */
+  secret: z.string().regex(/^[0-9a-f]{64}$/),
   kind: z.enum(['device', 'person']),
   expiresAt: z.number().int().positive(),
 })

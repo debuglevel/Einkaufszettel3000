@@ -1,48 +1,61 @@
 /**
- * Group sharing / joining flow (SPEC §7), wired to the persisted control
- * chain (SPEC §5.2) and the epoch key (SPEC §5.1).
+ * Group sharing / joining flow (SPEC §7, TODO Task 2).
  *
- * Inviter: `createInvite` appends an `invite.create` control entry and returns
- * the join link `<appUrl>#/join/<base64url(payload)>` (the UI shows it as QR
- * code, copyable link and Web Share target).
+ * Inviter: `createInvite` appends an `invite.create` control entry whose id is
+ * the hash of a random invite **secret**; the join link contains only
+ * `{groupId, secret, kind, expiresAt}` — never the epoch key (§7).
  *
- * Approver: `readJoinRequests` decrypts the shared queue with the epoch key;
- * `approveJoinRequest` appends `member.add`/`device.add` control entries and
- * stores a NIP-44-encrypted welcome (control chain + epoch key) addressed to
- * the joiner's device key (SPEC §7.4).
+ * Transport: request and welcome travel over the Trystero invite room derived
+ * from the secret (`inviteRoom.ts`); the local queue of `joinQueue.ts` is
+ * replaced by network messages. Every member receives the invite secret over
+ * the main room, so approval can happen on any member device, later.
  *
- * Joiner: `takeWelcome` decrypts the welcome and verifies that the chain's
- * genesis event id equals the `groupId` from the link (SPEC §7.5);
- * `importWelcome` persists chain + epoch key so the device becomes a member.
+ * Joiner: verifies the welcome (genesis id must equal the link's `groupId`,
+ * §7.5) and imports chain + epoch key, becoming a member.
  */
 
 import { z } from 'zod'
 import type { AppDatabase } from '../data/db'
 import type { DeviceIdentity } from '../crypto/deviceIdentity'
-import { loadOrCreateEpochKey, storeEpochKey } from '../crypto/groupKeys'
+import { generateRandomSecret, loadEpochKeyForGroup, storeEpochKeyForGroup } from '../crypto/groupKeys'
 import { bytesToHex, hexToBytes } from '../lib/hex'
+import { sha256Hex } from '../lib/sha256'
 import { createControlRepository } from '../data/controlRepository'
-import { canApply } from '../domain/control'
-import type { ControlBody, ControlPayload } from '../domain/control'
-import { createSignedControlEntry, foldControlEvents } from '../domain/controlEvents'
-import type { ControlChainResult, SignedControlEvent } from '../domain/controlEvents'
-import { buildJoinLink, decryptWelcome, encodeJoinPayload, encryptWelcome } from './join'
+import { createOpsRepository } from '../data/opsRepository'
+import { buildJoinLink, confirmationCode } from './join'
 import type { JoinPayload } from './join'
-import { readJoinRequests, removeJoinRequest, sha256Hex } from './joinQueue'
-import type { PendingJoinRequest } from './joinQueue'
+import { joinRequestSchema } from './inviteRoom'
+import type { JoinRequestPayload } from './inviteRoom'
+import { appendControlPayload, loadControlChain } from './groupContext'
+import type { ControlChainResult, SignedControlEvent } from '../domain/controlEvents'
+import type { ControlPayload } from '../domain/control'
 
-const JOIN_WELCOME_KEY_PREFIX = 'join-welcome-'
+const INVITES_KEY = 'invites'
+const JOIN_REQUESTS_KEY_PREFIX = 'join-requests:'
+const CURRENT_GROUP_KEY = 'current-group-id'
 const INVITE_TTL_DAYS = 7
 const PERSON_INVITE_MAX_USES = 20
 const DEVICE_INVITE_MAX_USES = 1
-const DEFAULT_GROUP_NAME = 'Einkaufsgruppe'
 
-export type { PendingJoinRequest }
+const storedRequestSchema = joinRequestSchema.extend({
+  /** Trystero peer id of the joiner inside the invite room (for the welcome). */
+  peerId: z.string().min(1),
+})
+
+export type PendingJoinRequest = z.infer<typeof storedRequestSchema>
 
 export interface GroupInvite {
   inviteId: string
   link: string
   payload: JoinPayload
+}
+
+export interface StoredInvite {
+  inviteId: string
+  /** Random invite secret of the link; known to every member via the main room. */
+  secretHex: string
+  kind: 'device' | 'person'
+  expiresAt: number
 }
 
 export interface WelcomePayload {
@@ -53,12 +66,14 @@ export interface WelcomePayload {
   control: SignedControlEvent[]
 }
 
-const storedWelcomeSchema = z.object({
-  approverDevicePub: z.string().regex(/^[0-9a-f]{64}$/),
-  ciphertext: z.string().min(1),
+const storedInviteSchema = z.object({
+  inviteId: z.string().regex(/^[0-9a-f]{64}$/),
+  secretHex: z.string().regex(/^[0-9a-f]{64}$/),
+  kind: z.enum(['device', 'person']),
+  expiresAt: z.number().int().positive(),
 })
 
-const welcomePayloadSchema = z.object({
+const welcomePayloadSchemaDef = z.object({
   groupId: z.string().regex(/^[0-9a-f]{64}$/),
   approverDevicePub: z.string().regex(/^[0-9a-f]{64}$/),
   epochKeyHex: z.string().regex(/^[0-9a-f]{64}$/),
@@ -74,61 +89,48 @@ const welcomePayloadSchema = z.object({
   })),
 })
 
-/** Fold all persisted control entries into the chain state. */
-export async function loadControlChain(database: AppDatabase): Promise<ControlChainResult> {
-  const repository = createControlRepository(database)
-  return foldControlEvents(await repository.getAllControlEntries())
+export const welcomePayloadSchema = welcomePayloadSchemaDef
+
+export function parseWelcomePayload(value: unknown): WelcomePayload | null {
+  const parsed = welcomePayloadSchema.safeParse(value)
+  return parsed.success ? parsed.data : null
 }
 
-/**
- * Ensure the control chain has a genesis: the first device of a database
- * becomes the owner (SPEC §5.2). Later devices are added through the join flow.
- */
-export async function ensureControlChain(
-  database: AppDatabase,
-  device: DeviceIdentity,
-  groupName: string = DEFAULT_GROUP_NAME,
-  now: () => number = Date.now,
-): Promise<ControlChainResult> {
-  const chain = await loadControlChain(database)
-  if (chain.groupId !== null) return chain
-  const body: ControlBody = {
-    groupId: '',
-    prevId: null,
-    epoch: 0,
-    type: 'genesis',
-    payload: { type: 'genesis', ownerMemberId: crypto.randomUUID(), ownerDevicePub: device.devicePub, groupName },
-  }
-  const repository = createControlRepository(database)
-  await repository.putControlEntry(createSignedControlEntry(body, device.secretKey, Math.floor(now() / 1000)))
-  return loadControlChain(database)
+export function welcomePayloadToUnknown(welcome: WelcomePayload): unknown {
+  return welcomePayloadSchema.parse(welcome)
 }
 
-async function appendControlPayload(
-  database: AppDatabase,
-  device: DeviceIdentity,
-  chain: ControlChainResult,
-  payload: ControlPayload,
-  now: () => number,
-): Promise<SignedControlEvent> {
-  if (chain.headEventId === null || chain.groupId === null) {
-    throw new Error('Für diese Gruppe fehlt eine Kontrolle.')
+/** Invites this device knows (own or received from members), newest first. */
+export async function readStoredInvites(database: AppDatabase): Promise<StoredInvite[]> {
+  const stored = await database.meta.get(INVITES_KEY)
+  if (stored === undefined || !Array.isArray(stored.value)) return []
+  return stored.value.flatMap((entry) => {
+    const parsed = storedInviteSchema.safeParse(entry)
+    return parsed.success ? [parsed.data] : []
+  }).sort((left, right) => right.expiresAt - left.expiresAt)
+}
+
+/** Adds an invite to the local list (merged by invite id). */
+export async function storeInvite(database: AppDatabase, invite: StoredInvite): Promise<void> {
+  const validated = storedInviteSchema.parse(invite)
+  const invites = await readStoredInvites(database)
+  const next = [...invites.filter((entry) => entry.inviteId !== validated.inviteId), validated]
+  await database.meta.put({ key: INVITES_KEY, value: next })
+}
+
+export async function removeExpiredInvites(database: AppDatabase, now: () => number = Date.now): Promise<void> {
+  const invites = await readStoredInvites(database)
+  const kept = invites.filter((invite) => invite.expiresAt > now())
+  if (kept.length !== invites.length) {
+    await database.meta.put({ key: INVITES_KEY, value: kept })
   }
-  const body: ControlBody = { groupId: chain.groupId, prevId: chain.headEventId, epoch: chain.state.epoch, type: payload.type, payload }
-  if (!canApply(chain.state, device.devicePub, body)) {
-    throw new Error('Du hast keine Berechtigung für diese Aktion.')
-  }
-  const repository = createControlRepository(database)
-  const entry = createSignedControlEntry(body, device.secretKey, Math.floor(now() / 1000))
-  await repository.putControlEntry(entry)
-  return entry
 }
 
 /**
  * Create an invite (inviter side, SPEC §7.1): appends an `invite.create`
- * control entry and returns the join link. Device invites are for the
- * signer's own member (allowed for every member); person invites require
- * owner/admin (checked via `canApply`).
+ * control entry (id = hash of the random secret) and returns the join link.
+ * Device invites are for the signer's own member (allowed for every member);
+ * person invites require owner/admin (checked via `canApply`).
  */
 export async function createInvite(
   database: AppDatabase,
@@ -137,7 +139,7 @@ export async function createInvite(
   appUrl: string,
   now: () => number = Date.now,
 ): Promise<GroupInvite> {
-  const chain = await ensureControlChain(database, device, DEFAULT_GROUP_NAME, now)
+  const chain = await loadControlChain(database)
   if (chain.groupId === null) {
     throw new Error('Für diese Gruppe fehlt eine Kontrolle.')
   }
@@ -145,46 +147,109 @@ export async function createInvite(
   if (signerMemberId === undefined) {
     throw new Error('Dein Gerät ist kein Mitglied dieser Gruppe.')
   }
-  const epochKey = await loadOrCreateEpochKey(database)
+  const secretHex = bytesToHex(generateRandomSecret())
   const payload: JoinPayload = {
     groupId: chain.groupId,
-    epochKey: bytesToHex(epochKey.bytes),
+    secret: secretHex,
     kind,
     expiresAt: now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000,
   }
-  const inviteId = await sha256Hex(encodeJoinPayload(payload))
+  // SPEC §7.1: the invite id is the hash of the invite secret.
+  const inviteId = await sha256Hex(secretHex)
   const invitePayload: ControlPayload = kind === 'person'
     ? { type: 'invite.create', inviteId, kind: 'person', expiresAt: payload.expiresAt, maxUses: PERSON_INVITE_MAX_USES }
     : { type: 'invite.create', inviteId, kind: 'device', memberId: signerMemberId, expiresAt: payload.expiresAt, maxUses: DEVICE_INVITE_MAX_USES }
   await appendControlPayload(database, device, chain, invitePayload, now)
+  await storeInvite(database, { inviteId, secretHex, kind, expiresAt: payload.expiresAt })
   return { inviteId, link: buildJoinLink(appUrl, payload), payload }
 }
 
-/** Read the pending join requests for this group (approver side). */
+/**
+ * Build the join request (joiner side, SPEC §7.2): validates the input and
+ * the link expiry; the transport (invite room) delivers it to the approvers.
+ */
+export async function createJoinRequest(
+  device: DeviceIdentity,
+  payload: JoinPayload,
+  input: { name: string; deviceName: string },
+  now: () => number = Date.now,
+): Promise<{ request: JoinRequestPayload; code: string }> {
+  const name = input.name.trim()
+  const deviceName = input.deviceName.trim()
+  if (payload.kind === 'person' && name.length === 0) {
+    throw new Error('Bitte gib deinen Namen ein.')
+  }
+  if (deviceName.length === 0) {
+    throw new Error('Bitte gib einen Gerätenamen ein.')
+  }
+  if (payload.expiresAt <= now()) {
+    throw new Error('Dieser Einladungslink ist abgelaufen.')
+  }
+  const request: JoinRequestPayload = {
+    requestId: crypto.randomUUID(),
+    inviteId: await sha256Hex(payload.secret),
+    joinerPublicKey: device.devicePub,
+    name: payload.kind === 'person' ? name : null,
+    deviceName,
+    kind: payload.kind,
+    submittedAtMs: now(),
+  }
+  return { request, code: confirmationCode(device.devicePub) }
+}
+
+/** Pending join requests of all known invites, decrypted and validated. */
 export async function readPendingJoinRequests(database: AppDatabase): Promise<PendingJoinRequest[]> {
-  const chain = await loadControlChain(database)
-  if (chain.groupId === null) return []
-  const epochKey = await loadOrCreateEpochKey(database)
-  return readJoinRequests(database, bytesToHex(epochKey.bytes))
+  const invites = await readStoredInvites(database)
+  const requests: PendingJoinRequest[] = []
+  for (const invite of invites) {
+    const stored = await database.meta.get(JOIN_REQUESTS_KEY_PREFIX + invite.inviteId)
+    if (stored === undefined || !Array.isArray(stored.value)) continue
+    for (const entry of stored.value) {
+      const parsed = storedRequestSchema.safeParse(entry)
+      if (!parsed.success) continue
+      if (parsed.data.inviteId !== invite.inviteId) continue
+      requests.push(parsed.data)
+    }
+  }
+  return requests
+}
+
+/** Stores a received join request (deduplicated by request id). */
+export async function storeJoinRequest(
+  database: AppDatabase,
+  inviteId: string,
+  request: JoinRequestPayload,
+  peerId: string,
+): Promise<void> {
+  const key = JOIN_REQUESTS_KEY_PREFIX + inviteId
+  const stored = await database.meta.get(key)
+  const existing = stored !== undefined && Array.isArray(stored.value) ? stored.value : []
+  const next = [
+    ...existing.filter((entry) => (entry as JoinRequestPayload).requestId !== request.requestId),
+    { ...request, peerId },
+  ]
+  await database.meta.put({ key, value: next })
+}
+
+export async function removeJoinRequest(database: AppDatabase, inviteId: string, requestId: string): Promise<void> {
+  const key = JOIN_REQUESTS_KEY_PREFIX + inviteId
+  const stored = await database.meta.get(key)
+  const existing = stored !== undefined && Array.isArray(stored.value) ? stored.value : []
+  await database.meta.put({ key, value: existing.filter((entry) => (entry as JoinRequestPayload).requestId !== requestId) })
 }
 
 /**
  * Approve a join request (approver side, SPEC §7.4): appends `member.add`
- * (persons) and `device.add` control entries, then stores the welcome — the
- * full control chain and current epoch key — NIP-44-encrypted to the joiner's
- * device key. The request is removed from the queue.
+ * (persons) and `device.add` control entries — unless the device is already a
+ * member (idempotent re-approval) — and returns the welcome (full control
+ * chain and current epoch key) for the caller to deliver NIP-44-encrypted.
  */
 export async function approveJoinRequest(
   database: AppDatabase,
   device: DeviceIdentity,
-  requestId: string,
+  request: JoinRequestPayload,
   now: () => number = Date.now,
-): Promise<void> {
-  const requests = await readPendingJoinRequests(database)
-  const request = requests.find((entry) => entry.requestId === requestId)
-  if (request === undefined) {
-    throw new Error('Kein Beitrittsgesuch mit dieser Kennung gefunden.')
-  }
+): Promise<WelcomePayload> {
   const chain = await loadControlChain(database)
   if (chain.groupId === null) {
     throw new Error('Für diese Gruppe fehlt eine Kontrolle.')
@@ -201,74 +266,84 @@ export async function approveJoinRequest(
   if (inviteEntry.payload.expiresAt <= now()) {
     throw new Error('Diese Einladung ist abgelaufen.')
   }
-  const epochKey = await loadOrCreateEpochKey(database)
-  if (request.kind === 'person') {
-    const memberId = crypto.randomUUID()
-    await appendControlPayload(database, device, await loadControlChain(database), { type: 'member.add', memberId, name: request.name ?? undefined }, now)
-    await appendControlPayload(database, device, await loadControlChain(database), { type: 'device.add', memberId, devicePub: request.joinerPublicKey, name: request.deviceName }, now)
-  } else {
-    const memberId = inviteEntry.payload.memberId ?? chain.state.devices[device.devicePub]?.memberId
-    if (memberId === undefined) {
-      throw new Error('Die Einladung gehört zu keinem Mitglied dieser Gruppe.')
+
+  const alreadyMember = chain.state.devices[request.joinerPublicKey] !== undefined
+  if (!alreadyMember) {
+    if (request.kind === 'person') {
+      const memberId = crypto.randomUUID()
+      await appendControlPayload(database, device, await loadControlChain(database), { type: 'member.add', memberId, name: request.name ?? undefined }, now)
+      await appendControlPayload(database, device, await loadControlChain(database), { type: 'device.add', memberId, devicePub: request.joinerPublicKey, name: request.deviceName }, now)
+    } else {
+      const memberId = inviteEntry.payload.memberId ?? chain.state.devices[device.devicePub]?.memberId
+      if (memberId === undefined) {
+        throw new Error('Die Einladung gehört zu keinem Mitglied dieser Gruppe.')
+      }
+      await appendControlPayload(database, device, await loadControlChain(database), { type: 'device.add', memberId, devicePub: request.joinerPublicKey, name: request.deviceName }, now)
     }
-    await appendControlPayload(database, device, await loadControlChain(database), { type: 'device.add', memberId, devicePub: request.joinerPublicKey, name: request.deviceName }, now)
   }
+
   const freshChain = await loadControlChain(database)
   if (freshChain.groupId === null) {
     throw new Error('Für diese Gruppe fehlt eine Kontrolle.')
   }
-  const welcome = {
+  const epochKey = await loadEpochKeyForGroup(database, freshChain.groupId)
+  if (epochKey === null) {
+    throw new Error('Für diese Gruppe fehlt der Gruppenschlüssel.')
+  }
+  await removeJoinRequest(database, request.inviteId, request.requestId)
+  return {
     groupId: freshChain.groupId,
     approverDevicePub: device.devicePub,
     epochKeyHex: bytesToHex(epochKey.bytes),
     groupName: freshChain.state.groupName,
     control: freshChain.entries,
   }
-  const ciphertext = encryptWelcome(device.secretKey, request.joinerPublicKey, welcome)
-  await database.meta.put({ key: JOIN_WELCOME_KEY_PREFIX + requestId, value: { approverDevicePub: device.devicePub, ciphertext } })
-  await removeJoinRequest(database, requestId)
 }
 
 /**
- * Take the welcome (joiner side, SPEC §7.4/§7.5): decrypts it with this
- * device's secret key and the approver's public key, and verifies that the
- * welcome's genesis event id equals the `groupId` from the join link. Returns
- * null while no welcome has arrived yet.
+ * Verify a welcome (joiner side, SPEC §7.5): the chain's genesis event id must
+ * equal the `groupId` from the join link. Throws with a German message.
  */
-export async function takeWelcome(
-  database: AppDatabase,
-  device: DeviceIdentity,
-  requestId: string,
-  expectedGroupId: string,
-): Promise<WelcomePayload | null> {
-  const stored = await database.meta.get(JOIN_WELCOME_KEY_PREFIX + requestId)
-  if (stored === undefined) return null
-  const parsed = storedWelcomeSchema.safeParse(stored.value)
-  if (!parsed.success) return null
-  const welcome = decryptWelcome(device.secretKey, parsed.data.approverDevicePub, parsed.data.ciphertext, welcomePayloadSchema)
-  if (welcome.groupId !== expectedGroupId) {
+export function verifyWelcome(welcome: WelcomePayload, expectedGroupId: string): void {
+  const genesis = welcome.control[0]
+  if (welcome.groupId !== expectedGroupId || genesis === undefined || genesis.id !== expectedGroupId) {
     throw new Error('Die Gruppe dieser Einladung stimmt nicht überein.')
   }
-  const genesis = welcome.control[0]
-  if (genesis === undefined || genesis.id !== expectedGroupId) {
-    throw new Error('Die Gruppenkennung der Bestätigung stimmt nicht überein.')
-  }
-  return welcome
 }
 
 /**
  * Import a verified welcome (joiner side): persists the received control
- * chain and the group's epoch key in this device's database. Afterwards the
- * device is a member of the group (its device key is in the chain).
+ * chain and the group's epoch key, marking the group as current.
  */
 export async function importWelcome(database: AppDatabase, welcome: WelcomePayload): Promise<ControlChainResult> {
-  const repository = createControlRepository(database)
-  await repository.bulkPutControlEntries(welcome.control)
-  await storeEpochKey(database, hexToBytes(welcome.epochKeyHex))
+  await createControlRepository(database).bulkPutControlEntries(welcome.control)
+  await storeEpochKeyForGroup(database, welcome.groupId, hexToBytes(welcome.epochKeyHex))
+  await database.meta.put({ key: CURRENT_GROUP_KEY, value: welcome.groupId })
   return loadControlChain(database)
 }
 
-/** Reject a join request: it is removed from the queue without a chain entry. */
-export async function rejectJoinRequest(database: AppDatabase, requestId: string): Promise<void> {
-  await removeJoinRequest(database, requestId)
+/**
+ * True when this device already holds data that the welcome would replace
+ * (a different current group, or ops of another group). The UI must ask
+ * before such data is wiped (TODO Task 2).
+ */
+export async function hasConflictingLocalData(database: AppDatabase, incomingGroupId: string): Promise<boolean> {
+  const stored = await database.meta.get(CURRENT_GROUP_KEY)
+  if (stored !== undefined && typeof stored.value === 'string' && stored.value !== incomingGroupId) {
+    return true
+  }
+  const ops = await createOpsRepository(database).getAllOps()
+  return ops.some((op) => {
+    try {
+      const body = JSON.parse(op.content) as { groupId?: string }
+      return body.groupId !== incomingGroupId
+    } catch {
+      return true
+    }
+  })
+}
+
+/** Deletes all local ops (used when the user confirms replacing legacy data). */
+export async function clearLocalOps(database: AppDatabase): Promise<void> {
+  await createOpsRepository(database).clearOps()
 }
