@@ -21,6 +21,11 @@ export function selectRecentlyCheckedItems(state: GroupState, listId: string): I
     .sort((left, right) => compareHlc(left.doneHlc ?? left.lastHlc, right.doneHlc ?? right.lastHlc) || left.itemId.localeCompare(right.itemId))
 }
 
+/** All checked but not deleted items of a list, most recently checked first (overview "Abgehakt" section). */
+export function selectCheckedItems(state: GroupState, listId: string): ItemState[] {
+  return selectRecentlyCheckedItems(state, listId).slice().reverse()
+}
+
 /** Resolve author name/avatar from device pubkey using profiles and device names. */
 function resolveAuthor(
   authorDevicePub: string,
