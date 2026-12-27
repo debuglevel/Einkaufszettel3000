@@ -340,7 +340,11 @@ export default function LocalListView() {
           onUpdateDetails={(fields) => void updateItemDetails(detailItem.itemId, fields)}
           history={detailHistory}
           onClose={closeDetail}
-          onCheck={() => void handleCheck(detailItem.itemId)}
+          onCheck={() => {
+            // Buying the item returns to the overview; undo stays available there for recent purchases.
+            void handleCheck(detailItem.itemId)
+            closeDetail()
+          }}
           onSetAtHome={(qty) => void setAtHome(detailItem.itemId, qty)}
         />
       ) : null}
