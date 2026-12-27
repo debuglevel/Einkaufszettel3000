@@ -81,6 +81,10 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
         {messages.map((message) => {
           const own = message.authorDevicePub === devicePub
           const notSent = pendingMessageIds.has(message.messageId)
+          // "Anna (Smartphone)": person name plus device name; without a profile name only the device name.
+          const authorLabel = message.authorProfileName !== null
+            ? `${message.authorProfileName} (${message.authorDeviceName ?? message.authorDevicePub.slice(0, 4)})`
+            : (message.authorDeviceName ?? message.authorName)
           const dateLabelForMessage = dateLabel(message.createdAtMs, Date.now())
           const showDateSeparator = dateLabelForMessage !== previousDateLabel
           previousDateLabel = dateLabelForMessage
@@ -95,12 +99,8 @@ export default function ChatView({ chat }: ChatViewProps): ReactElement {
               <div className={`flex gap-2 ${own ? 'flex-row-reverse' : ''}`}>
                 <MessageAvatar avatar={message.authorAvatar} />
                 <div className={`max-w-[85%] rounded-2xl px-3 py-2 ${own ? 'rounded-tr-sm bg-primary-button text-white' : 'rounded-tl-sm border border-line bg-canvas'}`}>
-                  <div className={`flex items-baseline justify-between gap-3 text-xs ${own ? 'text-white/80' : 'text-ink-muted'}`}>
-                    <span className="font-semibold">{message.authorName}</span>
-                    {/* The device name is only interesting when it differs from the person name. */}
-                    {message.authorDeviceName !== null && message.authorDeviceName !== message.authorName && (
-                      <span>{message.authorDeviceName}</span>
-                    )}
+                  <div className={`text-xs ${own ? 'text-white/80' : 'text-ink-muted'}`}>
+                    <span className="font-semibold">{authorLabel}</span>
                   </div>
                   <p className="mt-1 break-words whitespace-pre-wrap">
                     {/* Time on the same line as the last text line (WhatsApp style). */}

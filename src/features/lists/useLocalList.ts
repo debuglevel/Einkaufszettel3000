@@ -27,6 +27,8 @@ export interface LocalListController {
   ): Promise<void>
   renameDevice(name: string): Promise<void>
   setProfileName(memberId: string, name: string): Promise<void>
+  /** Maps every known device pubkey to its member id (from the control chain). */
+  getMemberIdsByDevicePub(): Promise<Record<string, string>>
   setAtHome(itemId: string, qty: Quantity): Promise<void>
   getItemHistory(itemId: string): Promise<ItemHistoryEntry[]>
   getOps(): Promise<SignedOp[]>
@@ -251,6 +253,16 @@ export function useLocalList(): LocalListController {
     [run],
   )
 
+  /** Maps every known device pubkey to its member id (from the control chain state). */
+  const getMemberIdsByDevicePub = useCallback(async (): Promise<Record<string, string>> => {
+    const controlState = (await loadControlChain(getAppDatabase())).state
+    const map: Record<string, string> = {}
+    for (const [devicePub, device] of Object.entries(controlState.devices)) {
+      map[devicePub] = device.memberId
+    }
+    return map
+  }, [])
+
   // ---- Store chains (SPEC §9) ----
 
   const getChainPreferences = useCallback(
@@ -335,6 +347,7 @@ export function useLocalList(): LocalListController {
     deleteItem,
     updateItemDetails,
     renameDevice,
+    getMemberIdsByDevicePub,
     setProfileName,
     setAtHome,
     getItemHistory,
