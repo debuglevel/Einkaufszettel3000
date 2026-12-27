@@ -31,7 +31,7 @@ export default function JoinView(props: JoinViewProps): ReactElement {
       <section className="flex flex-col gap-4 py-8" aria-label="Einladung">
         <h2 className="text-xl font-bold">Einladung</h2>
         <p className="font-semibold text-danger" role="alert">Dieser Einladungslink ist ungültig.</p>
-        <button type="button" className="btn btn-primary" onClick={props.onFinish}>Weiter zur App</button>
+        <button type="button" className="btn btn-primary" onClick={props.onFinish}>weiter zur App</button>
       </section>
     )
   }
@@ -41,7 +41,7 @@ export default function JoinView(props: JoinViewProps): ReactElement {
       <section className="flex flex-col gap-4 py-8" aria-label="Einladung">
         <h2 className="text-xl font-bold">Einladung</h2>
         <p className="font-semibold text-danger" role="alert">Dieser Einladungslink ist abgelaufen.</p>
-        <button type="button" className="btn btn-primary" onClick={props.onFinish}>Weiter zur App</button>
+        <button type="button" className="btn btn-primary" onClick={props.onFinish}>weiter zur App</button>
       </section>
     )
   }
@@ -55,7 +55,7 @@ export default function JoinView(props: JoinViewProps): ReactElement {
             {props.groupName !== null ? `Du bist der Gruppe „${props.groupName}“ beigetreten.` : 'Du bist der Gruppe beigetreten.'}
           </h2>
         </div>
-        <button type="button" className="btn btn-primary" onClick={props.onFinish}>Weiter zur App</button>
+        <button type="button" className="btn btn-primary" onClick={props.onFinish}>weiter zur App</button>
       </section>
     )
   }
@@ -64,7 +64,7 @@ export default function JoinView(props: JoinViewProps): ReactElement {
     return (
       <section className="flex flex-col gap-4 py-8" aria-label="Einladung">
         <div className="card p-6 text-center">
-          <h2 className="text-xl font-bold">Warte auf Bestätigung</h2>
+          <h2 className="text-xl font-bold">Warte auf Bestätigung...</h2>
           {props.confirmationCode !== null && (
             <>
               <p className="mt-2 text-sm text-ink-muted">

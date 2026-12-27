@@ -18,12 +18,12 @@ export type DevicePublicKey = string
 /** Hybrid logical clock string: "<wallMs:15 digits>-<counter:6 digits>-<devicePub>". */
 export type HlcString = string
 
-export const UNITS = ['Stk', 'g', 'kg', 'ml', 'l', 'Pck', 'Dose', 'Flasche', 'Bund'] as const
+export const UNITS = ['Stück', 'g', 'kg', 'ml', 'l', 'Packungen', 'Dose', 'Flasche', 'Bund'] as const
 export type Unit = (typeof UNITS)[number]
 
 /** Display label for a unit: „Stk“ is shown as „Stück“ (user feedback). */
 export function unitDisplay(unit: string): string {
-  return unit === 'Stk' ? 'Stück' : unit
+  return unit === 'Stück' ? 'Stück' : unit
 }
 
 export interface Quantity {

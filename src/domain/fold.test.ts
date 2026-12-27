@@ -217,7 +217,7 @@ describe('foldOps: rejection and quarantine', () => {
         seq: 1,
         hlc: formatHlc(TEST_NOW_MS + MAX_CLOCK_SKEW_MS + 5_000, 0, alice.devicePub),
         type: 'item.create',
-        payload: { itemId: 'item-future', listId: 'list-1', name: 'Milch', qty: { amount: 1, unit: 'Stk' }, categoryId: 'category-1' },
+        payload: { itemId: 'item-future', listId: 'list-1', name: 'Milch', qty: { amount: 1, unit: 'Stück' }, categoryId: 'category-1' },
       },
       alice,
     )

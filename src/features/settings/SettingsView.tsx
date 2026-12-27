@@ -12,8 +12,8 @@ import type { TapBehaviour } from '../../lib/settings'
 
 const THEME_OPTIONS: ReadonlyArray<{ id: ThemeName; label: string; icon: string }> = [
   { id: 'system', label: 'System', icon: '🌗' },
-  { id: 'light', label: 'Hell', icon: '☀️' },
-  { id: 'dark', label: 'Dunkel', icon: '🌙' },
+  { id: 'light', label: 'hell', icon: '☀️' },
+  { id: 'dark', label: 'dunkel', icon: '🌙' },
 ]
 
 export default function SettingsView(): ReactElement {

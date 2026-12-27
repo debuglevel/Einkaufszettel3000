@@ -22,7 +22,7 @@ describe('JoinView', () => {
   it('shows an error for an invalid link', () => {
     render(<JoinView {...createProps({ payloadValid: false })} />)
     expect(screen.getByText('Dieser Einladungslink ist ungültig.')).toBeDefined()
-    expect(screen.getByRole('button', { name: 'Weiter zur App' })).toBeDefined()
+    expect(screen.getByRole('button', { name: 'weiter zur App' })).toBeDefined()
   })
 
   it('shows an error for an expired link', () => {

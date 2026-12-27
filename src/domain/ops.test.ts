@@ -19,7 +19,7 @@ function makeItemCreateBody(devicePub: string, groupId: string = TEST_GROUP_ID):
       itemId: 'item-1',
       listId: 'list-1',
       name: 'Milch',
-      qty: { amount: 2, unit: 'Stk' },
+      qty: { amount: 2, unit: 'Stück' },
       categoryId: 'category-1',
     },
   }
@@ -122,7 +122,7 @@ describe('validateOp rejections', () => {
       seq: 1,
       hlc: formatHlc(TEST_WALL_MS, 0, otherDevicePub),
       type: 'item.create',
-      payload: { itemId: 'item-1', listId: 'list-1', name: 'Milch', qty: { amount: 2, unit: 'Stk' }, categoryId: 'category-1' },
+      payload: { itemId: 'item-1', listId: 'list-1', name: 'Milch', qty: { amount: 2, unit: 'Stück' }, categoryId: 'category-1' },
     }
     const op = createSignedOp(body, device.secretKey, CREATED_AT_SECONDS)
     expect(validateOp(op, TEST_GROUP_ID, TEST_NOW_MS)).toEqual({ ok: false, reason: 'hlc-device-mismatch' })

@@ -7,11 +7,11 @@ describe('parseItemInput', () => {
   })
 
   it('parses "2 x Milch"', () => {
-    expect(parseItemInput('2 x Milch')).toEqual({ name: 'Milch', qty: { amount: 2, unit: 'Stk' } })
+    expect(parseItemInput('2 x Milch')).toEqual({ name: 'Milch', qty: { amount: 2, unit: 'Stück' } })
   })
 
   it('parses "1 Stk Milch"', () => {
-    expect(parseItemInput('1 Stk Milch')).toEqual({ name: 'Milch', qty: { amount: 1, unit: 'Stk' } })
+    expect(parseItemInput('1 Stk Milch')).toEqual({ name: 'Milch', qty: { amount: 1, unit: 'Stück' } })
   })
 
   it('parses a bare name', () => {

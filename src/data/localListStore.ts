@@ -313,7 +313,7 @@ export class LocalListStore {
 
   public async addItem(
     name: string,
-    qty: Quantity = { amount: 1, unit: 'Stk' },
+    qty: Quantity = { amount: 1, unit: 'Stück' },
     note?: string,
     listId: string = DEFAULT_LIST_ID,
   ): Promise<string> {
@@ -394,7 +394,7 @@ export class LocalListStore {
           itemId,
           listId,
           name: ingredient.name,
-          qty: { amount: ingredient.amount ?? 1, unit: (ingredient.unit ?? 'Stk') as Quantity['unit'] },
+          qty: { amount: ingredient.amount ?? 1, unit: (ingredient.unit ?? 'Stück') as Quantity['unit'] },
           categoryId: DEFAULT_CATEGORY_ID,
           source,
         },

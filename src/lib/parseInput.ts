@@ -22,7 +22,7 @@ export function parseItemInput(input: string): ParsedItemInput {
   if (multiplierMatch) {
     return {
       name: multiplierMatch[2].trim(),
-      qty: { amount: Number(multiplierMatch[1]), unit: 'Stk' },
+      qty: { amount: Number(multiplierMatch[1]), unit: 'Stück' },
     }
   }
 

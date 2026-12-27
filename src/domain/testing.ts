@@ -71,7 +71,7 @@ export function makeItemCreateOp(
     seq,
     hlc: testHlc(device, counter),
     type: 'item.create',
-    payload: { itemId, listId, name, qty: { amount: 1, unit: 'Stk' }, categoryId: 'category-1' },
+    payload: { itemId, listId, name, qty: { amount: 1, unit: 'Stück' }, categoryId: 'category-1' },
   }
   return signTestOp(body, device)
 }
@@ -81,7 +81,7 @@ export function makeItemUpdateOp(
   seq: number,
   counter: number,
   itemId: string,
-  fields: { name?: string; note?: string; qty?: { amount: number; unit: 'Stk' | 'g' | 'kg' } },
+  fields: { name?: string; note?: string; qty?: { amount: number; unit: 'Stück' | 'g' | 'kg' } },
 ): SignedOp {
   const body: OpBody = {
     groupId: TEST_GROUP_ID,

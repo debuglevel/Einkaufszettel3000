@@ -82,7 +82,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="btn btn-secondary"
                 onClick={() => onUpdateDetails({ qty: { amount: qtyAmount, unit: qtyUnit } })}
               >
-                Speichern
+                speichern
               </button>
             </dd>
           </div>
@@ -133,7 +133,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 className="btn btn-secondary"
                 onClick={() => onUpdateDetails({ note })}
               >
-                Speichern
+                speichern
               </button>
             </dd>
           </div>
@@ -151,7 +151,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 ))}
               </select>
               <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ listId })}>
-                Speichern
+                speichern
               </button>
             </dd>
           </div>
@@ -169,7 +169,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
                 ))}
               </select>
               <button type="button" className="btn btn-secondary" onClick={() => onUpdateDetails({ categoryId })}>
-                Speichern
+                speichern
               </button>
             </dd>
           </div>

@@ -41,7 +41,7 @@ describe('group context (TODO Task 2)', () => {
     const repository = createOpsRepository(database)
     const legacySecret = device.secretKey
     const legacyOp = createSignedOp(
-      { groupId: 'default-group', seq: 1, hlc: formatHlc(1, 0, device.devicePub), type: 'item.create', payload: { itemId: 'x', name: 'Alt', qty: { amount: 1, unit: 'Stk' }, listId: 'default-list', categoryId: 'sonstiges' } },
+      { groupId: 'default-group', seq: 1, hlc: formatHlc(1, 0, device.devicePub), type: 'item.create', payload: { itemId: 'x', name: 'Alt', qty: { amount: 1, unit: 'Stück' }, listId: 'default-list', categoryId: 'sonstiges' } },
       legacySecret,
       1,
     )

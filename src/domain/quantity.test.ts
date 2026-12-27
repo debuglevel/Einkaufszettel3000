@@ -14,7 +14,7 @@ describe('unitFamily', () => {
   })
 
   it('treats every count-like unit as its own family', () => {
-    for (const unit of ['Stk', 'Pck', 'Dose', 'Flasche', 'Bund'] as const) {
+    for (const unit of ['Stück', 'Packungen', 'Dose', 'Flasche', 'Bund'] as const) {
       expect(unitFamily(unit)).toBe('count')
     }
   })
@@ -32,9 +32,9 @@ describe('areCompatibleUnits', () => {
   })
 
   it('rejects different count-like units', () => {
-    expect(areCompatibleUnits('Stk', 'Pck')).toBe(false)
-    expect(areCompatibleUnits('Stk', 'Dose')).toBe(false)
-    expect(areCompatibleUnits('Stk', 'g')).toBe(false)
+    expect(areCompatibleUnits('Stück', 'Packungen')).toBe(false)
+    expect(areCompatibleUnits('Stück', 'Dose')).toBe(false)
+    expect(areCompatibleUnits('Stück', 'g')).toBe(false)
   })
 })
 
@@ -51,8 +51,8 @@ describe('convertUnitAmount', () => {
   })
 
   it('returns null for incompatible units', () => {
-    expect(convertUnitAmount(3, 'Stk', 'g')).toBeNull()
-    expect(convertUnitAmount(2, 'Dose', 'Stk')).toBeNull()
+    expect(convertUnitAmount(3, 'Stück', 'g')).toBeNull()
+    expect(convertUnitAmount(2, 'Dose', 'Stück')).toBeNull()
     expect(convertUnitAmount(100, 'ml', 'g')).toBeNull()
   })
 
@@ -78,18 +78,18 @@ describe('toBuyQuantity', () => {
   })
 
   it('returns the full quantity when nothing is at home', () => {
-    const toBuy = toBuyQuantity({ amount: 2, unit: 'Stk' }, null)
-    expect(toBuy).toEqual({ amount: 2, unit: 'Stk' })
+    const toBuy = toBuyQuantity({ amount: 2, unit: 'Stück' }, null)
+    expect(toBuy).toEqual({ amount: 2, unit: 'Stück' })
   })
 
   it('returns the full quantity when the units are incompatible', () => {
     const atHome: Quantity = { amount: 500, unit: 'g' }
-    const toBuy = toBuyQuantity({ amount: 2, unit: 'Stk' }, atHome)
-    expect(toBuy).toEqual({ amount: 2, unit: 'Stk' })
+    const toBuy = toBuyQuantity({ amount: 2, unit: 'Stück' }, atHome)
+    expect(toBuy).toEqual({ amount: 2, unit: 'Stück' })
   })
 
   it('counts discrete units exactly', () => {
-    const toBuy = toBuyQuantity({ amount: 5, unit: 'Stk' }, { amount: 2, unit: 'Stk' })
-    expect(toBuy).toEqual({ amount: 3, unit: 'Stk' })
+    const toBuy = toBuyQuantity({ amount: 5, unit: 'Stück' }, { amount: 2, unit: 'Stück' })
+    expect(toBuy).toEqual({ amount: 3, unit: 'Stück' })
   })
 })

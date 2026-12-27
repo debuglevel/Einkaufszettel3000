@@ -46,7 +46,7 @@ export function shortDeviceKey(devicePub: string | null): string {
 }
 
 export function peerLabel(devicePub: string | null, deviceName: string | null): string {
-  if (devicePub === null) return 'Unbekanntes Gerät'
+  if (devicePub === null) return 'unbekanntes Gerät'
   return deviceName ?? shortDeviceKey(devicePub)
 }
 
@@ -79,18 +79,18 @@ export function buildDiagnostics(input: DiagnosticsInput): string {
     `Geräte-ID: ${input.devicePublicKey ?? 'unbekannt'}`,
     `Gruppe: ${input.group}`,
     `Epoche: ${input.epoch}`,
-    `Verbundene Geräte: ${input.status.peers + 1}`,
+    `verbundene Geräte: ${input.status.peers + 1}`,
     ...connectedDevices,
     `Verbindungsweg: ${input.status.path ?? 'unbekannt'}`,
     `Relays: ${input.status.relayStates.length === 0
       ? 'keine'
       : input.status.relayStates.map((relay) => `${relay.url} (${RELAY_STATE_LABELS[relay.state]})`).join(', ')}`,
-    `Letzte Synchronisierung: ${formatLastSync(input.status.lastSyncAt)}`,
+    `letzte Synchronisierung: ${formatLastSync(input.status.lastSyncAt)}`,
     `Ops insgesamt: ${input.totalOps}`,
     ...Object.entries(input.opsPerType).map(([type, count]) => `Op ${type}: ${count}`),
-    `Offene Chat-Vorgänge: ${input.pendingOps}`,
+    `offene Chat-Vorgänge: ${input.pendingOps}`,
     `Datenbankgröße: ${formatBytes(input.usageBytes)} (${input.totalOps} Zeilen)`,
-    `Persistenter Speicher: ${persistStateLabel(input.persisted)}`,
+    `persistenter Speicher: ${persistStateLabel(input.persisted)}`,
   ]
   return lines.join('\n')
 }
@@ -259,7 +259,7 @@ export default function TechnikView(): ReactElement {
           </dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Letzte Synchronisierung</dt>
+          <dt className="shrink-0 font-medium text-ink-muted">letzte Synchronisierung</dt>
           <dd data-testid="last-sync">{formatLastSync(status.lastSyncAt)}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
@@ -285,7 +285,7 @@ export default function TechnikView(): ReactElement {
           </div>
         ))}
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Offene Chat-Vorgänge</dt>
+          <dt className="shrink-0 font-medium text-ink-muted">offene Chat-Vorgänge</dt>
           <dd className="text-right">{pendingOps}</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
@@ -293,7 +293,7 @@ export default function TechnikView(): ReactElement {
           <dd data-testid="db-size">{formatBytes(usageBytes)} ({dbRows} Zeilen)</dd>
         </div>
         <div className="flex items-baseline justify-between gap-4 py-2">
-          <dt className="shrink-0 font-medium text-ink-muted">Persistenter Speicher</dt>
+          <dt className="shrink-0 font-medium text-ink-muted">persistenter Speicher</dt>
           <dd data-testid="persist-state">{persistStateLabel(persisted)}</dd>
         </div>
         <div className="mt-2 flex items-baseline justify-between gap-4 border-t-2 border-line py-2 pt-3">
@@ -307,8 +307,8 @@ export default function TechnikView(): ReactElement {
       </dl>
       {status.error !== null && <p className="font-semibold text-danger" role="alert">{status.error}</p>}
       <div className="flex gap-2">
-        <button type="button" className="btn btn-secondary flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
-        <button type="button" className="btn btn-primary flex-1" onClick={() => void syncNow()}>Jetzt synchronisieren</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void reconnectSync()}>neu verbinden</button>
+        <button type="button" className="btn btn-primary flex-1" onClick={() => void syncNow()}>jetzt synchronisieren</button>
         <button type="button" className="btn btn-secondary flex-1" onClick={() => void copyDiagnostics()}>Diagnose kopieren</button>
       </div>
       {diagnosticsMessage !== null && <p className="text-sm font-semibold text-success" role="status">{diagnosticsMessage}</p>}
@@ -322,10 +322,10 @@ export default function TechnikView(): ReactElement {
             onChange={(event) => setLogLevelFilter(event.target.value as 'all' | LogLevel)}
             aria-label="Log-Stufe filtern"
           >
-            <option value="all">Alle Stufen</option>
-            <option value="info">Ab Info</option>
-            <option value="warn">Ab Warnung</option>
-            <option value="error">Nur Fehler</option>
+            <option value="all">alle Stufen</option>
+            <option value="info">ab Info</option>
+            <option value="warn">ab Warnung</option>
+            <option value="error">nur Fehler</option>
           </select>
           <button type="button" className="btn btn-secondary ml-auto" onClick={() => void copyLog()}>Log kopieren</button>
         </div>

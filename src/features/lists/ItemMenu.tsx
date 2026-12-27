@@ -28,13 +28,13 @@ export default function ItemMenu({ itemName, onSelect, onClose }: ItemMenuProps)
           type="button"
           className="btn btn-secondary w-full justify-start"
           onClick={() => onSelect('abcheck')}
-        >Abhaken</button>
+        >abhaken</button>
         <button
           type="button"
           className="btn btn-secondary-danger w-full justify-start"
           onClick={() => onSelect('delete')}
-        >Löschen</button>
-        <button type="button" className="btn btn-secondary mt-2 w-full" onClick={onClose}>Schließen</button>
+        >löschen</button>
+        <button type="button" className="btn btn-secondary mt-2 w-full" onClick={onClose}>schließen</button>
       </div>
     </div>
   )

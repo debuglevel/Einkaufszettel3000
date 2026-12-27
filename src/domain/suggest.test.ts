@@ -11,7 +11,7 @@ function item(name: string, purchaseInfo?: ItemWithPurchase['purchaseInfo']): It
     nameKey: name.toLowerCase(),
     categoryId: 'sonstiges',
     emoji: '📦',
-    unit: 'Stk',
+    unit: 'Stück',
     ...(purchaseInfo ? { purchaseInfo } : {}),
   }
 }

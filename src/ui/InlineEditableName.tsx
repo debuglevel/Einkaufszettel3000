@@ -41,7 +41,7 @@ export default function InlineEditableName(props: {
         if (event.key === 'Escape') props.onCancel()
       }}
       onBlur={() => props.onSave(draft)}
-      aria-label="Neuer Name"
+      aria-label="neuer Name"
       placeholder="Name"
       autoFocus
     />

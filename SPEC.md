@@ -122,7 +122,7 @@ type OpBody = {
 Fold rules: **last writer wins per field**, ordered by `hlc`. `done` and `deleted` are fields too. Folding must be commutative and idempotent (test with shuffled and duplicated input).
 
 ```ts
-type Quantity = { amount: number; unit: 'Stk' | 'g' | 'kg' | 'ml' | 'l' | 'Pck' | 'Dose' | 'Flasche' | 'Bund' }
+type Quantity = { amount: number; unit: 'Stück' | 'g' | 'kg' | 'ml' | 'l' | 'Packungen' | 'Dose' | 'Flasche' | 'Bund' }
 type ImportSource = { kind: 'recipe'; url?: string; title: string; importedAt: string }
 ```
 

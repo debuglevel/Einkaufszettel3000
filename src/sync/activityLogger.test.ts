@@ -30,7 +30,7 @@ function controlEntry(id: string, pubkey: string, body: ObservedControlEntry['bo
 }
 
 const itemCreate = (id: string, name: string): ObservedOp =>
-  op(id, 'd1', { groupId: 'g', seq: 1, hlc: 'h', type: 'item.create', payload: { itemId: `item-${id}`, listId: 'l', name, qty: { amount: 1, unit: 'Stk' }, categoryId: 'sonstiges' } })
+  op(id, 'd1', { groupId: 'g', seq: 1, hlc: 'h', type: 'item.create', payload: { itemId: `item-${id}`, listId: 'l', name, qty: { amount: 1, unit: 'Stück' }, categoryId: 'sonstiges' } })
 
 const itemCheck = (id: string, itemId: string): ObservedOp =>
   op(id, 'd1', { groupId: 'g', seq: 2, hlc: 'h', type: 'item.check', payload: { itemId } })

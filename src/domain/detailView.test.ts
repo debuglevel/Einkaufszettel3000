@@ -15,7 +15,7 @@ describe('buildDetailView', () => {
     const view = buildDetailView(item, [
       { devicePub: 'x', time: '10:00', action: 'create', qty: { amount: 1000, unit: 'g' }, note: null },
     ])
-    expect(view.toBuy).toEqual({ amount: 1, unit: 'Stk' })
+    expect(view.toBuy).toEqual({ amount: 1, unit: 'Stück' })
   })
 
   it('shows genug zuhause when atHome covers qty', () => {
@@ -24,9 +24,9 @@ describe('buildDetailView', () => {
     const state = foldOps(ops, TEST_GROUP_ID, TEST_NOW_MS).state
     const item = state.items['item-1']
     if (item === undefined) throw new Error('missing item')
-    const withAtHome = { ...item, atHome: { amount: 1, unit: 'Stk' as const } }
+    const withAtHome = { ...item, atHome: { amount: 1, unit: 'Stück' as const } }
     const view = buildDetailView(withAtHome, [])
     expect(view.toBuy.amount).toBe(0)
-    expect(view.toBuy.unit).toBe('Stk')
+    expect(view.toBuy.unit).toBe('Stück')
   })
 })

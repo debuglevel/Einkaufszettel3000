@@ -173,7 +173,7 @@ export default function LocalListView() {
   }, [newListName, createList])
 
   if (loading) {
-    return <p className="py-8 text-center text-ink-muted">Lädt…</p>
+    return <p className="py-8 text-center text-ink-muted">lädt…</p>
   }
   if (error !== null) {
     return <p className="py-8 text-center font-semibold text-danger">{error}</p>
@@ -261,11 +261,11 @@ export default function LocalListView() {
         >
           <option value="name-asc">Name A–Z</option>
           <option value="name-desc">Name Z–A</option>
-          <option value="newest">Am neuesten</option>
-          <option value="oldest">Am ältesten</option>
+          <option value="newest">am neuesten</option>
+          <option value="oldest">am ältesten</option>
           <option value="category-asc">Kategorie A–Z</option>
           <option value="category-desc">Kategorie Z–A</option>
-          <option value="manual">Manuell</option>
+          <option value="manual">manuell</option>
         </select>
         <input
           className="field min-w-40 flex-1"
@@ -328,7 +328,7 @@ export default function LocalListView() {
       {visibleCheckedItems.length > 0 ? (
         <section aria-label="Abgehakte Artikel">
           <h2 className="flex items-baseline gap-2 text-sm font-semibold text-ink-muted">
-            Abgehakt
+            abgehakt
             <span className="font-normal">({visibleCheckedItems.length})</span>
           </h2>
           <ul className="mt-2 grid grid-cols-2 gap-3">
@@ -357,8 +357,8 @@ export default function LocalListView() {
           className="animate-check fixed inset-x-4 bottom-24 z-40 mx-auto flex max-w-xl items-center justify-between rounded-xl border border-warn bg-card px-4 py-3 font-semibold shadow-lg"
           role="status"
         >
-          <span>Abgehakt.</span>
-          <button type="button" className="btn btn-secondary min-h-10 px-3 text-sm" onClick={handleUndo}>Rückgängig</button>
+          <span>abgehakt.</span>
+          <button type="button" className="btn btn-secondary min-h-10 px-3 text-sm" onClick={handleUndo}>rückgängig</button>
         </div>
       ) : null}
 
@@ -459,15 +459,13 @@ export default function LocalListView() {
               className="field mt-2"
               value={newListName}
               onChange={(event) => setNewListName(event.target.value)}
-              placeholder="Neue Liste"
+              placeholder="neue Liste"
             />
-            <button type="button" className="btn btn-primary mt-2 w-full" onClick={() => void handleCreateList()}>Neue Liste anlegen</button>
-            <button type="button" className="btn btn-secondary mt-1 w-full" onClick={() => setListFilterOpen(false)}>Schließen</button>
+            <button type="button" className="btn btn-primary mt-2 w-full" onClick={() => void handleCreateList()}>neue Liste anlegen</button>
+            <button type="button" className="btn btn-secondary mt-1 w-full" onClick={() => setListFilterOpen(false)}>schließen</button>
           </div>
         </div>
       ) : null}
-
-      <p className="mt-auto pb-2 text-center text-xs text-ink-muted">Lokal gespeichert – funktioniert auch offline.</p>
     </div>
   )
 }

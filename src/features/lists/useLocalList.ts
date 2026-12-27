@@ -141,7 +141,7 @@ export function useLocalList(): LocalListController {
 
   const addItem = useCallback(
     (name: string, qty?: Quantity, listId?: string) => run(async (store) => {
-      await store.addItem(name, qty ?? { amount: 1, unit: 'Stk' }, undefined, listId)
+      await store.addItem(name, qty ?? { amount: 1, unit: 'Stück' }, undefined, listId)
     }),
     [run],
   )

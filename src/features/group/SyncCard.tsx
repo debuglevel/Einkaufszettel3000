@@ -5,9 +5,9 @@ import type { LiveSyncStatus } from '../../sync/liveSync'
 
 function describe(status: LiveSyncStatus): string {
   if (status.peers > 0) {
-    return `🟢 Verbunden mit ${status.peers} anderen Geräten${status.path ? ` (${status.path})` : ''}`
+    return `🟢 Verbunden mit ${status.peers} anderen Geräten${status.path ? ` (${status.path})` : ''}.`
   }
-  return `🔴 ${status.error ?? 'Kein anderes Gerät verbunden'}`
+  return `🔴 ${status.error ?? 'Kein anderes Gerät verbunden.'}`
 }
 
 /** Live sync status and TURN setting (SPEC §6.1); the temporary pairing UI is gone. */
@@ -28,7 +28,7 @@ export default function SyncCard(): ReactElement {
       {status !== null && <p className="font-semibold" role="status" data-testid="sync-status">{describe(status)}</p>}
       <p className="text-sm text-ink-muted">Letzter Abgleich: {status?.lastSyncAt ? new Date(status.lastSyncAt).toLocaleTimeString('de-DE') : '–'}</p>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-secondary flex-1" onClick={() => void reconnectSync()}>Neu verbinden</button>
+        <button type="button" className="btn btn-secondary flex-1" onClick={() => void reconnectSync()}>neu verbinden</button>
       </div>
       <p className="text-xs text-ink-muted">Nur Geräte, die per Einladung bestätigt wurden, tauschen Daten aus.</p>
       <details className="rounded-xl border border-line p-3">
@@ -37,7 +37,7 @@ export default function SyncCard(): ReactElement {
           <input className="field" aria-label="TURN-Adresse" placeholder="turn:openrelay.metered.ca:80" value={turn.url} onChange={(e) => setTurn({ ...turn, url: e.target.value })} />
           <input className="field" aria-label="TURN-Benutzer" placeholder="openrelayproject" value={turn.user} onChange={(e) => setTurn({ ...turn, user: e.target.value })} />
           <input className="field" aria-label="TURN-Passwort" placeholder="openrelayproject" type="password" value={turn.password} onChange={(e) => setTurn({ ...turn, password: e.target.value })} />
-          <button type="submit" className="btn btn-secondary">Speichern</button>
+          <button type="submit" className="btn btn-secondary">speichern</button>
         </form>
       </details>
     </div>

@@ -92,12 +92,12 @@ export default function GroupView(): ReactElement {
       {group.statusMessage !== null && <p className="text-sm font-semibold text-success" role="status">{group.statusMessage}</p>}
       {group.hasLegacyData && (
         <div className="card flex flex-col gap-2 p-4">
-          <span className="text-sm font-semibold">Daten von vor der Gruppenumstellung gefunden</span>
+          <span className="text-sm font-semibold">Daten von vor der Gruppenumstellung gefunden.</span>
           <p className="text-sm text-ink-muted">
             Es existieren noch Einkaufsdaten aus der Zeit vor den Gruppenschlüsseln. Sie gehören zu keiner Gruppe mehr und können gelöscht werden.
           </p>
           <button type="button" className="btn btn-secondary-danger self-start" onClick={() => void group.deleteLegacyData()}>
-            Alte Daten löschen
+            alte Daten löschen
           </button>
         </div>
       )}
@@ -210,7 +210,7 @@ export default function GroupView(): ReactElement {
                 disabled={group.creatingInvite}
                 onClick={() => void group.createInviteLink('device')}
               >
-                ein weiteres Gerät von mir hinzufügen
+                weiteres Gerät von mir hinzufügen
               </button>
               <button
                 type="button"
@@ -219,7 +219,7 @@ export default function GroupView(): ReactElement {
                 title={group.canInvitePersons ? undefined : 'Nur Inhaber und Admins können Personen einladen.'}
                 onClick={() => void group.createInviteLink('person')}
               >
-                Jemanden einladen
+                jemanden einladen
               </button>
             </div>
             {group.invite !== null && (
@@ -229,7 +229,7 @@ export default function GroupView(): ReactElement {
                 <div className="flex gap-2">
                   <button type="button" className="btn btn-secondary flex-1" onClick={() => void copyInviteLink()}>Link kopieren</button>
                   {canShare && (
-                    <button type="button" className="btn btn-secondary flex-1" onClick={() => void shareInviteLink()}>Teilen</button>
+                    <button type="button" className="btn btn-secondary flex-1" onClick={() => void shareInviteLink()}>teilen</button>
                   )}
                 </div>
                 {copyMessage !== null && <p className="text-sm font-semibold text-success" role="status">{copyMessage}</p>}
@@ -256,8 +256,8 @@ export default function GroupView(): ReactElement {
                       Wenn nicht, handelt es sich um jemand anderen!
                     </p>
                     <div className="mt-2 flex gap-2">
-                      <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request)}>Annehmen</button>
-                      <button type="button" className="btn btn-secondary-danger flex-1" onClick={() => void group.rejectRequest(request)}>Ablehnen</button>
+                      <button type="button" className="btn btn-primary flex-1" onClick={() => void group.approveRequest(request)}>annehmen</button>
+                      <button type="button" className="btn btn-secondary-danger flex-1" onClick={() => void group.rejectRequest(request)}>ablehnen</button>
                     </div>
                   </li>
                 ))}

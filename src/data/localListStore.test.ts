@@ -34,15 +34,15 @@ describe('LocalListStore', () => {
     const itemId = await store.addItem('Milch')
     const tiles = await store.getTiles()
     expect(tiles.listName).toBe('alles mögliche')
-    expect(tiles.items).toEqual([{ itemId, name: 'Milch', qty: { amount: 1, unit: 'Stk' }, done: false }])
+    expect(tiles.items).toEqual([{ itemId, name: 'Milch', qty: { amount: 1, unit: 'Stück' }, done: false }])
     await database.delete()
   })
 
   it('deletes a list and moves its items to the default list', async () => {
     const { database, store } = await createStore()
     const listId = await store.createList('Extra')
-    const openItemId = await store.addItem('Kaffee', { amount: 1, unit: 'Stk' }, listId)
-    const checkedItemId = await store.addItem('Zucker', { amount: 1, unit: 'Stk' }, listId)
+    const openItemId = await store.addItem('Kaffee', { amount: 1, unit: 'Stück' }, listId)
+    const checkedItemId = await store.addItem('Zucker', { amount: 1, unit: 'Stück' }, listId)
     await store.checkItem(checkedItemId)
 
     await store.deleteList(listId)

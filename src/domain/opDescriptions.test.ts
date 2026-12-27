@@ -11,7 +11,7 @@ const actor = 'Marie'
 
 describe('describeOp', () => {
   it('describes creating, renaming, checking and deleting items', () => {
-    const create: OpBody = { groupId: 'g', seq: 1, hlc: 'h', type: 'item.create', payload: { itemId: 'i2', listId: 'l', name: 'Butter', qty: { amount: 1, unit: 'Stk' }, categoryId: 'sonstiges' } }
+    const create: OpBody = { groupId: 'g', seq: 1, hlc: 'h', type: 'item.create', payload: { itemId: 'i2', listId: 'l', name: 'Butter', qty: { amount: 1, unit: 'Stück' }, categoryId: 'sonstiges' } }
     const update: OpBody = { groupId: 'g', seq: 2, hlc: 'h', type: 'item.update', payload: { itemId: 'i1', fields: { name: 'Laktosefrei' } } }
     const check: OpBody = { groupId: 'g', seq: 3, hlc: 'h', type: 'item.check', payload: { itemId: 'i1' } }
     const del: OpBody = { groupId: 'g', seq: 4, hlc: 'h', type: 'item.delete', payload: { itemId: 'i1' } }
@@ -37,7 +37,7 @@ describe('describeOp', () => {
 
   it('describes list creation and ignores other op types', () => {
     const list: OpBody = { groupId: 'g', seq: 1, hlc: 'h', type: 'list.create', payload: { listId: 'l2', name: 'Party' } }
-    const atHome: OpBody = { groupId: 'g', seq: 2, hlc: 'h', type: 'item.update', payload: { itemId: 'i1', fields: { atHome: { amount: 2, unit: 'Stk' } } } }
+    const atHome: OpBody = { groupId: 'g', seq: 2, hlc: 'h', type: 'item.update', payload: { itemId: 'i1', fields: { atHome: { amount: 2, unit: 'Stück' } } } }
     expect(describeOp(list, actor, context)).toBe('Marie hat die Liste „Party“ erstellt')
     expect(describeOp(atHome, actor, context)).toBeNull()
   })

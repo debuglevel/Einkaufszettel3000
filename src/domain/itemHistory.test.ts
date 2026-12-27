@@ -15,20 +15,20 @@ function makeOp(type: string, payload: unknown, hlc: string): SignedOp {
 
 describe('itemHistory', () => {
   it('returns the create and check entries for an item, sorted by HLC', () => {
-    const create = makeOp('item.create', { itemId: 'item-1', qty: { amount: 2, unit: 'Stk' }, note: 'Milch' }, 'hlc-1')
+    const create = makeOp('item.create', { itemId: 'item-1', qty: { amount: 2, unit: 'Stück' }, note: 'Milch' }, 'hlc-1')
     const check = makeOp('item.check', { itemId: 'item-1' }, 'hlc-2')
-    const other = makeOp('item.create', { itemId: 'item-2', qty: { amount: 1, unit: 'Stk' } }, 'hlc-3')
+    const other = makeOp('item.create', { itemId: 'item-2', qty: { amount: 1, unit: 'Stück' } }, 'hlc-3')
 
     const entries = itemHistory([check, create, other], 'item-1')
 
     expect(entries).toHaveLength(2)
     expect(entries[0]?.action).toBe('create')
-    expect(entries[0]?.qty).toEqual({ amount: 2, unit: 'Stk' })
+    expect(entries[0]?.qty).toEqual({ amount: 2, unit: 'Stück' })
     expect(entries[1]?.action).toBe('check')
   })
 
   it('returns an empty list for an unknown item', () => {
-    const create = makeOp('item.create', { itemId: 'item-1', qty: { amount: 1, unit: 'Stk' } }, 'hlc-1')
+    const create = makeOp('item.create', { itemId: 'item-1', qty: { amount: 1, unit: 'Stück' } }, 'hlc-1')
     expect(itemHistory([create], 'item-x')).toEqual([])
   })
 })
