@@ -240,7 +240,7 @@ export default function TechnikView(): ReactElement {
   }, [filteredLogEntries])
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3 sm:gap-4">
       <h2 className="text-lg font-bold">Technik</h2>
       <dl className="card divide-y divide-line px-4">
         <div className="flex items-baseline justify-between gap-4 py-2">

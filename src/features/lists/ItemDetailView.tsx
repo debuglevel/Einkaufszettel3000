@@ -129,7 +129,7 @@ export default function ItemDetailView(props: ItemDetailViewProps): ReactElement
 
   return (
     <section className="fixed inset-0 z-50 overflow-y-auto bg-canvas" aria-label={`Details zu ${item.name}`}>
-      <div className="mx-auto w-full max-w-2xl p-4">
+      <div className="mx-auto w-full max-w-2xl p-3 sm:p-4">
         <header className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">{item.name}</h2>
           <button

@@ -85,7 +85,7 @@ export default function GroupView(): ReactElement {
     listController.state?.deviceNames[devicePub] ?? null
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Gruppe">
+    <section className="flex flex-col gap-3 sm:gap-4" aria-label="Gruppe">
       <h2 className="text-lg font-bold">Gruppe</h2>
       <SyncCard />
       {group.error !== null && <p className="font-semibold text-danger" role="alert">{group.error}</p>}

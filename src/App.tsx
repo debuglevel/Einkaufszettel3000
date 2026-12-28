@@ -129,7 +129,7 @@ function MainApp(props: { activeTab: Tab; onOpenTab(tab: Tab): void }): ReactEle
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas text-ink">
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 pb-28 pt-6">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-2 pb-24 pt-3 sm:px-4 sm:pb-28 sm:pt-6">
         {props.activeTab === 'liste' ? <LocalListView /> : props.activeTab === 'chat' ? <ChatView chat={chat} /> : props.activeTab === 'gruppe' ? <GroupView /> : props.activeTab === 'technik' ? <TechnikView /> : props.activeTab === 'stores' ? <StoreView /> : props.activeTab === 'rezept' ? <RecipeImportView /> : <SettingsView />}
       </main>
       <nav
@@ -144,7 +144,7 @@ function MainApp(props: { activeTab: Tab; onOpenTab(tab: Tab): void }): ReactEle
                 key={item.id}
                 type="button"
                 className={`flex min-h-[3.25rem] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[0.6875rem] font-semibold transition-colors ${
-                  active ? 'bg-primary-soft text-primary-strong' : 'text-ink-muted hover:text-ink'
+                  active ? 'bg-primary-soft text-primary-strong ring-1 ring-primary/40' : 'text-ink-muted hover:text-ink'
                 }`}
                 onClick={() => props.onOpenTab(item.id)}
                 aria-label={item.label}

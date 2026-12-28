@@ -37,7 +37,7 @@ export default function SettingsView(): ReactElement {
   }
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Einstellungen">
+    <section className="flex flex-col gap-3 sm:gap-4" aria-label="Einstellungen">
       <h2 className="text-lg font-bold">Einstellungen</h2>
 
       <div className="card p-4">

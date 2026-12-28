@@ -28,7 +28,7 @@ export default function GroupingView(props: GroupingViewProps): ReactElement {
 
   return (
     <section className="fixed inset-0 z-50 overflow-y-auto bg-canvas" aria-label="Gruppierung konfigurieren">
-      <div className="mx-auto w-full max-w-2xl p-4">
+      <div className="mx-auto w-full max-w-2xl p-3 sm:p-4">
         <header className="mb-4 flex items-center justify-between">
           <h2 className="text-xl font-bold">Gruppierung</h2>
           <button

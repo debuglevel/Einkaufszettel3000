@@ -286,7 +286,7 @@ export default function LocalListView() {
   const menuItem = menuItemId !== null ? state.items[menuItemId] : undefined
   const detailItem = detailItemId !== null ? state.items[detailItemId] : undefined
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3 sm:gap-4">
       <header className="flex items-center gap-2">
         <h1 className="text-lg font-bold">Einkaufszettel</h1>
         <div className="ml-auto flex gap-1">

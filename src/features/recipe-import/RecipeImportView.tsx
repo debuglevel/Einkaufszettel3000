@@ -84,7 +84,7 @@ export default function RecipeImportView() {
   }
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className="flex flex-col gap-3 sm:gap-4">
       <h2 className="text-lg font-bold">Rezept importieren</h2>
       <div className="card flex flex-col gap-2 p-4">
         <select
